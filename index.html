@@ -17,14 +17,16 @@
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:72px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 var(--sans);
-}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 var(--sans);-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-wrap:break-word}
 a{color:var(--accent)}
 [data-lang="en"] [lang="ja"]{display:none!important}
 [data-lang="ja"] [lang="en"]{display:none!important}
 .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
 header.nav{position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid var(--line)}
-header.nav .wrap{display:flex;align-items:center;justify-content:space-between;height:60px;gap:16px}
+header.nav .wrap{display:flex;align-items:center;height:60px;gap:16px}
+.brand{margin-right:auto}
+nav.links{order:1}
+header.nav .lang{order:2}
 .brand{font-family:var(--serif);font-size:20px;color:var(--ink);text-decoration:none;white-space:nowrap}
 nav.links{display:flex;gap:20px;align-items:center;font-size:14px}
 nav.links a{color:var(--ink2);text-decoration:none}
@@ -32,7 +34,14 @@ nav.links a:hover{color:var(--ink)}
 .lang{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;font-size:13px}
 .lang button{border:0;background:transparent;color:var(--ink2);padding:4px 10px;cursor:pointer;font:inherit}
 .lang button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
-@media (max-width:720px){nav.links a.opt{display:none}}
+@media (max-width:720px){
+  html{scroll-padding-top:104px}
+  header.nav .wrap{flex-wrap:wrap;height:auto;padding-top:10px;padding-bottom:0;row-gap:2px}
+  nav.links{order:3;width:100%;gap:22px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  nav.links::-webkit-scrollbar{display:none}
+  nav.links a{padding:10px 0 12px;font-size:15px}
+  .lang button{padding:7px 13px;font-size:14px}
+}
 .card{padding:56px 0 8px}
 @media (max-width:720px){.card{padding:36px 0 4px}}
 .intro{display:flex;gap:32px;align-items:center}
@@ -75,11 +84,23 @@ ul.items a.row:hover{background:#f7f8fa}
 .contact p{color:var(--ink2);max-width:620px;margin:0 auto 22px}
 .social{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
 footer{border-top:1px solid var(--line);padding:22px 0;color:var(--mute);font-size:13px;text-align:center}
+@media (max-width:620px){
+  .wrap{padding:0 18px}
+  h1{font-size:34px}
+  .lead{font-size:16px}
+  section.sec{padding-top:44px}
+  section.sec h2,.contact h2{font-size:27px}
+  ul.items .row{padding:18px 4px}
+  .row h3{font-size:19px}
+  .btn{padding:11px 16px}
+  .skills{grid-template-columns:1fr}
+}
 </style>
 </head>
 <body>
 <header class="nav"><div class="wrap">
   <a class="brand" href="#top">Takumu Hata</a>
+  <span class="lang" role="group" aria-label="Language"><button type="button" data-set="en" aria-pressed="true">EN</button><button type="button" data-set="ja" aria-pressed="false">日本語</button></span>
   <nav class="links" aria-label="Sections">
     <a href="#about"><span lang="en">About</span><span lang="ja">自己紹介</span></a>
     <a class="opt" href="#news"><span lang="en">News</span><span lang="ja">お知らせ</span></a>
@@ -87,9 +108,6 @@ footer{border-top:1px solid var(--line);padding:22px 0;color:var(--mute);font-si
     <a href="#writing"><span lang="en">Writing</span><span lang="ja">技術記事</span></a>
     <a class="opt" href="#competitions"><span lang="en">Competitions</span><span lang="ja">コンテスト</span></a>
     <a class="opt" href="#contact"><span lang="en">Contact</span><span lang="ja">連絡先</span></a>
-    <span class="lang" role="group" aria-label="Language">
-      <button type="button" data-set="en" aria-pressed="true">EN</button><button type="button" data-set="ja" aria-pressed="false">日本語</button>
-    </span>
   </nav>
 </div></header>
 

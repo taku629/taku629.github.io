@@ -6,7 +6,7 @@
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.8 var(--sans)}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.8 var(--sans);-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-wrap:break-word}
 a{color:var(--accent)}
 [data-lang="en"] [lang="ja"]{display:none!important}
 [data-lang="ja"] [lang="en"]{display:none!important}
@@ -47,4 +47,21 @@ tr.hi td{font-weight:600}
 .more{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 .btn{display:inline-flex;padding:8px 14px;border-radius:8px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:14px}
 footer{border-top:1px solid var(--line);padding:22px 0;color:var(--mute);font-size:13px;text-align:center;margin-top:40px}
-@media (max-width:620px){h1{font-size:28px}article{padding-top:32px}body{font-size:16px}}
+@media (max-width:620px){
+  body{font-size:16px;line-height:1.75}
+  header.nav .in{padding:0 16px;gap:10px}
+  nav.links{gap:14px}
+  nav.links a{padding:10px 0}
+  .lang button{padding:7px 12px;font-size:14px}
+  article{padding:28px 18px 16px}
+  h1{font-size:27px;line-height:1.35}
+  h2{font-size:22px;margin-top:36px}
+  .summary{padding:14px 16px}
+  .summary ul,ul,ol{padding-left:20px}
+  .formula{font-size:13px;padding:9px 12px}
+  .tw{margin:0 -18px 8px;padding:0 18px}
+  table{font-size:13px}
+  th,td{padding:6px 8px}
+  .cap{font-size:13px}
+  .more .btn{padding:11px 14px}
+}
