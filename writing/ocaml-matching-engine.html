@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en" data-title-en="A matching engine written once, tested four ways | Takumu Hata" data-title-ja="一度書いて、4通りに試すマッチングエンジン | Takumu Hata">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A matching engine written once, tested four ways | Takumu Hata</title>
+<meta name="claude:search" content="A bilingual (English and Japanese) technical article about a price-time priority limit order book and matching engine in OCaml, written once over four book data structures and tested with expect tests, property tests, a naive reference engine and metamorphic tests. Readers switch language with a toggle and read benchmark tables. Plain white academic blog style.">
+<meta name="description" content="A price-time priority matching engine in OCaml, written once as a functor over four order-book data structures, and the tests that found real bugs. / 4つの板のデータ構造に共通のファンクタとして一度だけ書いた OCaml の価格・時間優先マッチングエンジンと、本物のバグを見つけたテスト。">
+<link rel="stylesheet" href="article.css">
+</head>
+<body>
+<header class="nav"><div class="in">
+  <a class="brand" href="../">Takumu Hata</a>
+  <nav class="links" aria-label="Site">
+    <a href="../#writing"><span lang="en">Writing</span><span lang="ja">技術記事</span></a>
+    <span class="lang tick" role="group" aria-label="Language / 言語"><button type="button" class="side" data-set="en" aria-pressed="true" aria-label="English">EN<i class="ar" aria-hidden="true"></i><b class="px" aria-hidden="true"></b></button><button type="button" class="swap" aria-label="Switch language / 言語を切り替え">&#8644;</button><button type="button" class="side" data-set="ja" aria-pressed="false" aria-label="日本語">JA<i class="ar" aria-hidden="true"></i><b class="px" aria-hidden="true"></b></button></span>
+  </nav>
+</div></header>
+
+<article>
+<!-- ===================== English ===================== -->
+<div lang="en">
+<p class="kicker">Market microstructure · OCaml · Testing</p>
+<h1>A matching engine written once, tested four ways</h1>
+<p class="byline">Takumu Hata · December 2026</p>
+
+<div class="summary">
+<p>I wrote a price-time priority limit order book and matching engine in OCaml. The matching rules are written <b>once</b>, as a functor, and run unchanged on four different book data structures: two immutable, two mutable.</p>
+<ul>
+<li>The fastest book handles about <b>2.1M requests/s with 20% cancels</b> and allocates 36 words per request, against about 0.18M for the simplest immutable book.</li>
+<li>Every book is held to the same invariants, a deliberately naive reference engine, an independent check of the rules, and mirror and shift symmetries.</li>
+<li>Those tests found real bugs, including one where the engine applied fills and then failed without reporting them.</li>
+</ul>
+</div>
+
+<h2>The engine is a pure function</h2>
+<p>Every request takes the current book and returns a new book plus a list of events: fills, an order resting, a cancel, a rejection. The engine prints nothing and mutates no shared state; callers decide what to do with the events, and tests can assert on the exact sequence. With an immutable book, any past state can be kept, replayed or compared for free.</p>
+<p><b>Prices are integer ticks, never floats.</b> Floating point cannot represent most decimal prices exactly, so equality, ordering and sums of prices would be unreliable. Conversion to a decimal price happens only at the edges.</p>
+<p>The rules are the usual exchange rules: a better price always trades first and, at the same price, the earlier order; fills happen at the resting order's price; a partly filled order keeps its place in the queue; limit orders rest their remainder, IOC and market orders cancel it; and a rejection leaves the book exactly as it was.</p>
+
+<h2>Four books, one engine</h2>
+<div class="tw"><table>
+<tr><th>Book</th><th>Price level</th><th>Cancel</th><th>Old versions</th></tr>
+<tr><td>Book</td><td class="l">persistent FIFO queue</td><td>O(K), rebuilds the level</td><td>kept</td></tr>
+<tr><td>Book_seq</td><td class="l">map from arrival number to order</td><td>O(log K)</td><td>kept</td></tr>
+<tr><td>Book_mutable</td><td class="l">intrusive linked list + hash table, levels in a price map</td><td>O(1) unlink</td><td>not kept</td></tr>
+<tr><td>Book_ladder</td><td class="l">the same lists, levels in an array indexed by price</td><td>O(1) unlink and lookup</td><td>not kept</td></tr>
+</table></div>
+<p class="cap">K = orders at one price level.</p>
+
+<h3>Benchmark</h3>
+<div class="tw"><table>
+<tr><th>Scenario</th><th>Book</th><th>Book_seq</th><th>Book_mutable</th><th>Book_ladder</th></tr>
+<tr><td>no cancels</td><td>~0.9M ops/s</td><td>~0.75M</td><td>~1.2M</td><td>~1.4M</td></tr>
+<tr class="hi"><td>20% cancels</td><td>~0.18M</td><td>~0.7M</td><td>~1.9M</td><td>~2.1M</td></tr>
+<tr><td>words allocated / request, 20% cancels</td><td>769</td><td>311</td><td>49</td><td>36</td></tr>
+<tr><td>major GCs, 20% cancels</td><td>20</td><td>3</td><td>1</td><td>1</td></tr>
+</table></div>
+<p class="cap">One seeded stream of 200,000 requests around one price, about 50 levels per side; OCaml 4.14 native code on a cloud VM, ±15% between runs. Allocation is exact.</p>
+<ul>
+<li><b>Cancels decide the ranking.</b> With thousands of orders per level, the simple book's O(K) cancel dominates; numbering orders so cancel is a single map removal makes it about 4x faster while staying immutable.</li>
+<li><b>Without cancels the simple book wins</b> among the immutable ones: a queue's front is cheaper than a map's minimum.</li>
+<li><b>The mutable books are fastest and allocate 5–20x less</b>, and the price is that you can no longer keep an old version of the book for free.</li>
+<li>The remaining 36–60 words per request come from outside the book (the order record, the event list, the hash table), which is where to look next.</li>
+</ul>
+
+<h2>How the books are tested</h2>
+<p>Six invariants must hold after every operation: the book is never crossed; there are no empty levels or zero-quantity orders; each level is in arrival order; quantity is conserved; fills respect the limit and walk away from the best price; and the id index matches the resting orders exactly. On top of that:</p>
+<ul>
+<li><b>Expect tests</b> pin short scenarios, such as a large buy sweeping three levels, and print the queue at every level, so price-time priority can be read straight off the output. Each scenario runs on all four books and pins that they agree.</li>
+<li><b>Property tests</b> run 2,000 random streams with a narrow price band and a small id space, so crosses, partial fills, duplicate ids and unknown cancels are all common, and check every invariant after every step, once per book.</li>
+<li><b>A naive reference engine</b> keeps every order in one list and scans it on each fill. It shares no code with the real books. After every step the real engine must produce the same events and the same book, level by level, order by order. Failures shrink to a minimal sequence of commands.</li>
+<li><b>Lockstep tests</b> drive all four books and the reference at once, and separately work out from a snapshot taken before the step what the rules demand, without using any book: which makers the taker must hit, in what order, for how much, and how it must end.</li>
+<li><b>Metamorphic tests</b> need no oracle at all. Swapping buy and sell and reflecting every price must give mirror-image results; adding k ticks to every price must give the same events. Changing one comparison from <code>≤</code> to <code>&lt;</code> for buys only makes the mirror test fail on every book.</li>
+</ul>
+
+<h2>What the tests found</h2>
+<ul>
+<li><b>A non-atomic failure.</b> The array-indexed book can only hold prices within a bounded band. The engine filled the incoming order first and only then discovered that the book could not rest the remainder, so it raised an exception with the fills already applied and never reported. A price near the integer limit also overflowed into an index error, and an empty side still refused far prices. The fix: the book interface now says whether it can rest a price, and the engine rejects such an order before it matches anything.</li>
+<li><b>A bug in the test harness itself.</b> It read the cancelled order from the "old" book after the operation. That silently works for an immutable book, where the old book still exists, but not for a mutable one, where old and new are the same value. Running the same tests over four structures exposed it.</li>
+<li><b>Tests that bite.</b> Deliberately breaking the array book's growth (dropping the shift of the cached best level) makes the wide-band test fail at once, which is how I know that test is doing its job.</li>
+</ul>
+
+<h2>Limitations</h2>
+<ul>
+<li>The benchmark uses one synthetic stream clustered around one price; a wider book should widen the gap between the price map and the array, and that is not measured yet.</li>
+<li>Throughput is on a shared cloud VM and moves by about 15% between runs.</li>
+<li>The engine supports limit, IOC and market orders; there is no order modification, and no stop or iceberg orders in this version.</li>
+</ul>
+
+<div class="foot">
+<p>The engine also runs an exchange simulator, a market-making bot and a real-time risk screen, all in a private repository. I'm happy to share the code on request.</p>
+<div class="more"><a class="btn" href="itch-feed-handler.html">Also: rebuilding Nasdaq's order book →</a><a class="btn" href="../#writing">All articles</a></div>
+</div>
+</div>
+
+<!-- ===================== 日本語 ===================== -->
+<div lang="ja">
+<p class="kicker">マーケットマイクロストラクチャー · OCaml · テスト</p>
+<h1>一度書いて、4通りに試すマッチングエンジン</h1>
+<p class="byline">Takumu Hata · 2026年12月</p>
+
+<div class="summary">
+<p>価格・時間優先の板とマッチングエンジンを OCaml で書きました。約定のルールはファンクタとして<b>一度だけ</b>書き、4つの異なる板のデータ構造（イミュータブル2つ、ミュータブル2つ）の上でそのまま動きます。</p>
+<ul>
+<li>最速の板は<b>取消が20%ある場合に毎秒約210万リクエスト</b>を処理し、1リクエストあたりの確保は36ワードです。一番単純なイミュータブルな板は毎秒約18万です。</li>
+<li>どの板も、同じ不変条件、わざと素朴に書いた参照エンジン、ルールの独立したチェック、鏡像と平行移動の対称性で検査しています。</li>
+<li>これらのテストで本物のバグが見つかりました。約定を反映してから、報告しないまま失敗するバグもその1つです。</li>
+</ul>
+</div>
+
+<h2>エンジンは純粋な関数</h2>
+<p>どのリクエストも今の板を受け取り、新しい板とイベントの列（約定、注文が板に乗った、取消、拒否）を返します。エンジンは何も表示せず、共有の状態も書き換えません。イベントをどう使うかは呼び出す側が決め、テストはイベントの並びをそのまま確かめられます。イミュータブルな板なら、過去のどの状態も手間なく保存・再生・比較できます。</p>
+<p><b>価格は浮動小数点ではなく整数のティック。</b>浮動小数点ではほとんどの小数の価格を正確に表せず、価格の一致・大小・合計があてにならないからです。小数の価格に直すのは入出力の端だけです。</p>
+<p>ルールは取引所の通常のルールです。良い価格が先に約定し、同じ価格なら先に来た注文が先。約定価格は板に乗っていた注文の価格。一部約定した注文は列の位置を保つ。指値注文は残りを板に乗せ、IOC と成行注文は残りを取り消す。拒否された場合、板はまったく変わりません。</p>
+
+<h2>4つの板、1つのエンジン</h2>
+<div class="tw"><table>
+<tr><th>板</th><th>価格帯の持ち方</th><th>取消</th><th>過去の版</th></tr>
+<tr><td>Book</td><td class="l">永続的な FIFO キュー</td><td>O(K)、価格帯を作り直す</td><td>残る</td></tr>
+<tr><td>Book_seq</td><td class="l">到着番号から注文へのマップ</td><td>O(log K)</td><td>残る</td></tr>
+<tr><td>Book_mutable</td><td class="l">侵入型の連結リスト＋ハッシュ表、価格帯は価格のマップ</td><td>O(1) で外す</td><td>残らない</td></tr>
+<tr><td>Book_ladder</td><td class="l">同じリストを、価格を添字にした配列に置く</td><td>O(1) で外して探す</td><td>残らない</td></tr>
+</table></div>
+<p class="cap">K は1つの価格帯にある注文の数。</p>
+
+<h3>ベンチマーク</h3>
+<div class="tw"><table>
+<tr><th>条件</th><th>Book</th><th>Book_seq</th><th>Book_mutable</th><th>Book_ladder</th></tr>
+<tr><td>取消なし</td><td>約90万/秒</td><td>約75万</td><td>約120万</td><td>約140万</td></tr>
+<tr class="hi"><td>取消20%</td><td>約18万</td><td>約70万</td><td>約190万</td><td>約210万</td></tr>
+<tr><td>1リクエストあたりの確保ワード数（取消20%）</td><td>769</td><td>311</td><td>49</td><td>36</td></tr>
+<tr><td>メジャー GC の回数（取消20%）</td><td>20</td><td>3</td><td>1</td><td>1</td></tr>
+</table></div>
+<p class="cap">1つの価格のまわりに集まった20万リクエストの乱数列（片側約50の価格帯）。OCaml 4.14 のネイティブコード、クラウド VM で計測し、実行ごとに±15%ぶれます。確保量は正確な値です。</p>
+<ul>
+<li><b>順位を決めるのは取消。</b>1つの価格帯に何千もの注文があると、単純な板の O(K) の取消が支配的になります。注文に番号を振って取消をマップからの1回の削除にすると、イミュータブルのまま約4倍速くなります。</li>
+<li><b>取消がなければ、イミュータブルな板の中では単純な板が勝つ。</b>キューの先頭を取るほうが、マップの最小値を取るより安いからです。</li>
+<li><b>ミュータブルな板は最速で、確保は5〜20分の1。</b>代わりに、過去の版の板を手間なく残すことはできなくなります。</li>
+<li>残っている1リクエストあたり36〜60ワードは板の外（注文のレコード、イベントの列、ハッシュ表）から来ていて、次に手を入れる場所です。</li>
+</ul>
+
+<h2>板の検査の仕方</h2>
+<p>どの操作のあとでも6つの不変条件が成り立たなければなりません。板が交差しない。空の価格帯や数量ゼロの注文がない。各価格帯が到着順。数量が保存される。約定が指値を守り、最良価格から離れる向きに進む。注文番号の索引が板の注文と過不足なく一致する。そのうえで、次のテストがあります。</p>
+<ul>
+<li><b>Expect テスト</b>は、大きな買いが3つの価格帯を食いつぶすといった短い場面を固定し、各価格帯の列を表示するので、価格・時間優先が出力からそのまま読めます。どの場面も4つの板すべてで動かし、結果が一致することも固定しています。</li>
+<li><b>プロパティテスト</b>は、価格の幅を狭く、注文番号の種類を少なくした2,000本の乱数の列を流します。交差、一部約定、重複した番号、存在しない注文の取消がよく起きるようにして、すべての不変条件を毎ステップ、板ごとに確かめます。</li>
+<li><b>素朴な参照エンジン</b>はすべての注文を1本のリストに入れ、約定のたびに全部を走査します。本物の板とはコードを共有していません。毎ステップ、本物のエンジンは同じイベントと同じ板（価格帯ごと、注文ごと）を出さなければなりません。失敗したら、最小のコマンド列まで縮めて表示します。</li>
+<li><b>ロックステップテスト</b>は4つの板と参照エンジンを同時に動かし、さらに板を使わずに、ステップ前のスナップショットからルールが要求する結果（どの注文に、どの順で、いくつ当たり、どう終わるか）を独立に計算します。</li>
+<li><b>メタモルフィックテスト</b>は正解を必要としません。売りと買いを入れ替えて価格を反転すると鏡像の結果になり、すべての価格に k ティック足すと同じイベントになるはずです。買い側だけ比較を <code>≤</code> から <code>&lt;</code> に変えると、どの板でも鏡像のテストが失敗します。</li>
+</ul>
+
+<h2>テストが見つけたもの</h2>
+<ul>
+<li><b>途中で失敗して不整合になるバグ。</b>価格を添字にした配列の板は、決まった幅の価格しか持てません。エンジンは先に約定させ、そのあとで残りを板に乗せられないことに気づいて例外を投げていたので、約定は反映済みなのに報告されませんでした。整数の上限に近い価格が添字の範囲外エラーになることや、注文がなくなった側でも遠い価格を拒否し続けることも見つかりました。直し方は、板のインターフェースに「この価格を乗せられるか」を加え、エンジンが何も約定させる前にその注文を拒否するようにしたことです。</li>
+<li><b>テスト自体のバグ。</b>取り消した注文を、操作のあとに「古い」板から読んでいました。古い板が残るイミュータブルな板では黙って動きますが、古い板と新しい板が同じ値であるミュータブルな板では動きません。同じテストを4つの構造で動かしたことで見つかりました。</li>
+<li><b>テストが本当に効くかの確認。</b>配列の板の拡張処理をわざと壊す（キャッシュした最良価格帯の位置の調整を消す）と、広い価格幅のテストがすぐ失敗します。だからそのテストが役目を果たしていると言えます。</li>
+</ul>
+
+<h2>限界</h2>
+<ul>
+<li>ベンチマークは1つの価格のまわりに集まった合成の乱数列1本です。板がもっと広ければ価格のマップと配列の差は広がるはずですが、まだ測っていません。</li>
+<li>スループットは共有のクラウド VM での値で、実行ごとに約15%ぶれます。</li>
+<li>対応する注文は指値・IOC・成行で、この版には注文の訂正、逆指値、アイスバーグはありません。</li>
+</ul>
+
+<div class="foot">
+<p>このエンジンの上では、取引所シミュレータ、マーケットメイクのボット、リアルタイムのリスク画面も動いていて、どれも非公開のリポジトリにあります。ご希望があればコードをお見せします。</p>
+<div class="more"><a class="btn" href="itch-feed-handler.html">こちらも：Nasdaq の生データから板を組み立てる →</a><a class="btn" href="../#writing">記事一覧</a></div>
+</div>
+</div>
+</article>
+<footer>© 2026 Takumu Hata</footer>
+<script src="lang.js"></script>
+</body>
+</html>

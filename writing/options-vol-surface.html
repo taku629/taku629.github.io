@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en" data-title-en="Pricing options three ways, and reading the S&amp;P 500 smile | Takumu Hata" data-title-ja="オプションを3通りで値付けし、S&amp;P 500 のスマイルを読む | Takumu Hata">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pricing options three ways, and reading the S&amp;P 500 smile | Takumu Hata</title>
+<meta name="claude:search" content="A bilingual (English and Japanese) technical article about pricing European options three independent ways, backing implied volatility out of real index option quotes, fitting an arbitrage-checked volatility surface, and simulating an options market maker. Readers switch language with a toggle and read result tables. Plain white academic blog style.">
+<meta name="description" content="Black–Scholes, a binomial tree and Monte Carlo checked against each other; implied vols and an SVI surface from real S&amp;P 500 option quotes; and a simulated options market maker. / ブラック–ショールズ・二項ツリー・モンテカルロの相互検証、実際の S&amp;P 500 オプションからのインプライドボラティリティと SVI 曲面、オプションのマーケットメイクのシミュレーション。">
+<link rel="stylesheet" href="article.css">
+</head>
+<body>
+<header class="nav"><div class="in">
+  <a class="brand" href="../">Takumu Hata</a>
+  <nav class="links" aria-label="Site">
+    <a href="../#writing"><span lang="en">Writing</span><span lang="ja">技術記事</span></a>
+    <span class="lang tick" role="group" aria-label="Language / 言語"><button type="button" class="side" data-set="en" aria-pressed="true" aria-label="English">EN<i class="ar" aria-hidden="true"></i><b class="px" aria-hidden="true"></b></button><button type="button" class="swap" aria-label="Switch language / 言語を切り替え">&#8644;</button><button type="button" class="side" data-set="ja" aria-pressed="false" aria-label="日本語">JA<i class="ar" aria-hidden="true"></i><b class="px" aria-hidden="true"></b></button></span>
+  </nav>
+</div></header>
+
+<article>
+<!-- ===================== English ===================== -->
+<div lang="en">
+<p class="kicker">Derivatives · Python · C++</p>
+<h1>Pricing options three ways, and reading the S&amp;P 500 smile</h1>
+<p class="byline">Takumu Hata · December 2026</p>
+
+<div class="summary">
+<p>I priced European options three independent ways and checked them against each other, then went the other way: backed implied volatility out of <b>real S&amp;P 500 index option quotes</b>, fitted a volatility surface and checked it for arbitrage. On top of that I built a simulated options market maker.</p>
+<ul>
+<li>The SVI surface fits the index smile to <b>0.1–0.25 vol points</b> with no butterfly or calendar arbitrage in the fit.</li>
+<li>The arbitrage checks turned out to be a data-quality filter: the "tradable" violations in the quotes were bad quotes, not free money.</li>
+<li>A C++ core is <b>74x</b> (Monte Carlo) to <b>365x</b> (2,000-step tree) faster than the Python version and gives the same answers.</li>
+</ul>
+</div>
+
+<h2>Three methods that must agree</h2>
+<p>Black–Scholes gives an exact price; a Cox–Ross–Rubinstein binomial tree converges like 1/N in the number of steps and also handles American exercise; Monte Carlo converges like 1/√paths and reports its own standard error. Because all three assume the same model, each one checks the others:</p>
+<ul>
+<li>Black–Scholes is checked against a textbook value, put–call parity, and every Greek against a finite difference.</li>
+<li>The tree must be within 2e-3 of Black–Scholes on a grid of 24 contracts, and its error must fall at least 4x when the steps go up 8x.</li>
+<li>Monte Carlo must be within <b>4 standard errors</b> of Black–Scholes, not a hand-picked tolerance, and its standard error must halve with 4x the paths.</li>
+</ul>
+<p>Two numerical details mattered. The tree's error does not fall smoothly: as N changes, the final nodes move past the strike and the error flips sign. Averaging N and N+1 steps cancels most of that and cut the at-the-money error about 40-fold. And a normal CDF written as <code>0.5·(1+erf(x))</code> rounds a far out-of-the-money price to zero; using <code>erfc</code> keeps full accuracy in the tail.</p>
+
+<h3>Variance reduction</h3>
+<p>Every Monte Carlo variant's error falls like 1/√paths; variance reduction moves the line down, not its slope. Combining antithetic pairs with a control variate (the discounted terminal price, whose mean is known exactly) was worth between 2.8x and 780x the paths, depending on the strike, at no noticeable extra time.</p>
+
+<h2>Implied volatility from real quotes</h2>
+<p>The data is a snapshot of delayed S&amp;P 500 index option quotes from 21 December 2026: 11 expiries from 8 days to 13 months, about 5,000 quotes. The pipeline:</p>
+<ol>
+<li><b>Forward and discount factor from the market, not assumed.</b> Put–call parity is a straight line in the strike, so a least-squares fit gives each expiry's forward and discount factor. Pooled across expiries, the implied rate came out at 5.06%.</li>
+<li><b>Out-of-the-money options only</b>, the liquid side.</li>
+<li><b>An implied-vol solver that does not fail in the wings.</b> Newton's method inside a shrinking bracket, with a bisection step whenever Newton would leave it. A price outside the no-arbitrage bounds gets no vol at all rather than a wrong number.</li>
+<li><b>Vol from the mid, with a band from the bid and the ask</b>, which is the honest error bar on the smile.</li>
+</ol>
+<p>The at-the-money vol rose from about 11% at 8 days to about 18% at 13 months, and out-of-the-money puts were much richer than calls: the familiar equity skew. Against one flat vol, a put 14% out of the money is worth almost nothing under Black–Scholes, yet the market pays for it. That gap is the crash risk the lognormal model does not have.</p>
+
+<h2>The SVI surface and three arbitrage checks</h2>
+<p>I fitted Gatheral's SVI smile to each expiry. For fixed shift and curvature, SVI is linear in its other three parameters, so a weighted least-squares solve gives them exactly and the search runs over only two. My first unconstrained fits returned a perfect fit inside the data and nonsense outside it; constraints from Roger Lee's moment bound fixed that.</p>
+<ul>
+<li><b>Fitted smiles:</b> Gatheral's butterfly condition <code>g(k) ≥ 0</code> holds on all 11 expiries. The test suite checks that it catches the published counterexample.</li>
+<li><b>Calendar:</b> total variance rises with maturity at every log-moneyness checked.</li>
+<li><b>The quotes themselves, model-free:</b> at mid prices there were 900 butterfly "violations", but almost none survive trading through the bid and the ask. With strikes 5 points apart, the convexity between neighbours is smaller than the rounding of a mid price. Noise, not opportunity.</li>
+</ul>
+<p>The 6- and 9-month expiries did show violations that looked tradable. They were bad data: a few puts quoted about 50% away from their neighbours, which no real spread could be worth. The delayed quotes are not one simultaneous snapshot. A robust refit that drops quotes more than 5 median absolute deviations off the first fit removes them, so the arbitrage check doubles as a data filter.</p>
+<p>The honest limit: SVI sits inside the bid–ask band at only 13–58% of strikes. At-the-money index quotes are about 0.1 vol point wide, tighter than a five-parameter curve can follow, especially at short maturities.</p>
+
+<h2>A C++ core that gives the same answers</h2>
+<div class="tw"><table>
+<tr><th>Work</th><th>Python</th><th>C++, 1 thread</th><th>Speed-up</th></tr>
+<tr><td>Monte Carlo, 1M paths</td><td>0.423 s</td><td>0.0178 s</td><td>74x (all threads)</td></tr>
+<tr><td>American put, 2,000-step tree</td><td>0.264 s</td><td>0.0007 s</td><td>365x</td></tr>
+<tr><td>Implied vol, 4,435 quotes</td><td>0.031 s</td><td>0.0037 s</td><td>8x</td></tr>
+</table></div>
+<p class="cap">Cloud VM, 4 hardware threads.</p>
+<p>The core draws its own random numbers (xoshiro256** with a polar normal method), because the standard library's normal distribution may differ between compilers. Paths are split into 64 fixed streams shared out among threads, so one thread or eight give bit-identical results, and a test checks that.</p>
+
+<h2>Then: making a market in options (simulated)</h2>
+<p>A simulated maker quotes ten options in implied vol around a model surface, leans its quotes against its vega, and hedges delta in the stock. Every dollar of P&amp;L is split exactly into spread, gamma/theta, vega, delta the hedge missed and hedging cost, and a test checks the identity to 10⁻⁶. <b>Everything in this section is simulated</b>, with a market model I chose; it shows how the pieces interact, not what a real desk earns. Over 20 seeds:</p>
+<ul>
+<li><b>Skewing quotes by vega halves intraday risk</b> for about 1.5% of the spread, and turns informed order flow from a loss into a gain: an informed buyer leaves the maker short vega, the skew lifts every quote, and that is the direction vol is about to move.</li>
+<li><b>A hedging band beats a clock.</b> Re-hedging only when delta drifts past ±100 shares matches hedging every 5 minutes on risk at 60% of the cost.</li>
+<li><b>Only the minimum-variance delta is never worse than Black–Scholes.</b> Correcting only for the smile sliding with the spot made risk worse when the book carried vega, because it ignored the larger, opposite move in the vol level.</li>
+<li><b>The skew per contract must stay well under the quote's half-width.</b> Past that, every fill pushes the other side of the quote through fair value and customers trade it back and forth at a loss.</li>
+</ul>
+
+<h2>Limitations</h2>
+<ul>
+<li>One snapshot of delayed quotes from a free source; a real surface would be built from simultaneous, exchange-grade data.</li>
+<li>The model is constant-rate Black–Scholes with a dividend yield; SPY options, which are American and pay discrete dividends, need the rate passed in from the index.</li>
+<li>The market-making results are simulated with known parameters and generous customers; compare rows, not levels.</li>
+</ul>
+
+<div class="foot">
+<p>The code is in a private repository with the rest of my trading-systems work; the quote data is not published here. I'm happy to share the code on request.</p>
+<div class="more"><a class="btn" href="ocaml-matching-engine.html">Next: a matching engine tested against itself →</a><a class="btn" href="../#writing">All articles</a></div>
+</div>
+</div>
+
+<!-- ===================== 日本語 ===================== -->
+<div lang="ja">
+<p class="kicker">デリバティブ · Python · C++</p>
+<h1>オプションを3通りで値付けし、S&amp;P 500 のスマイルを読む</h1>
+<p class="byline">Takumu Hata · 2026年12月</p>
+
+<div class="summary">
+<p>ヨーロピアンオプションを独立した3つの方法で値付けして互いに照らし合わせ、そのあと逆方向に、<b>実際の S&amp;P 500 指数オプションの気配</b>からインプライドボラティリティを求め、ボラティリティ曲面を当てはめて裁定がないかを調べました。その上に、オプションのマーケットメイクのシミュレーションも作りました。</p>
+<ul>
+<li>SVI 曲面は指数のスマイルに <b>0.1〜0.25 ボラティリティポイント</b>の誤差で当てはまり、当てはめた曲面にバタフライ裁定もカレンダー裁定もありません。</li>
+<li>裁定チェックは結果的にデータの品質チェックになりました。気配の中の「取引できそうな」裁定は、ただの悪い気配でした。</li>
+<li>C++ の計算部分は Python 版より <b>74倍</b>（モンテカルロ）から <b>365倍</b>（2,000ステップのツリー）速く、同じ答えを返します。</li>
+</ul>
+</div>
+
+<h2>一致しなければならない3つの方法</h2>
+<p>ブラック–ショールズは厳密な価格を出し、Cox–Ross–Rubinstein の二項ツリーはステップ数 N に対して 1/N で収束してアメリカン型も扱え、モンテカルロは 1/√パス数で収束して自分の標準誤差を出します。3つとも同じモデルを仮定しているので、互いの答え合わせになります。</p>
+<ul>
+<li>ブラック–ショールズは教科書の値、プット・コール・パリティ、すべてのグリークスを有限差分と照らしています。</li>
+<li>ツリーは24銘柄の格子でブラック–ショールズとの差が 2e-3 以内で、ステップを8倍にすると誤差が4分の1以下に減らなければなりません。</li>
+<li>モンテカルロは、手で選んだ許容値ではなく、ブラック–ショールズから<b>標準誤差の4倍以内</b>に入らなければならず、パスを4倍にすると標準誤差は半分になる必要があります。</li>
+</ul>
+<p>数値計算の細部が2つ効きました。ツリーの誤差はなめらかには減りません。N が変わると末端のノードが行使価格をまたぎ、誤差の符号が入れ替わります。N と N+1 ステップの平均をとるとこの振動の大半が消え、アット・ザ・マネーの誤差は約40分の1になりました。また、正規分布の累積分布関数を <code>0.5·(1+erf(x))</code> と書くと、遠いアウト・オブ・ザ・マネーの価格がゼロに丸められてしまいます。<code>erfc</code> を使うと裾でも精度が保てます。</p>
+
+<h3>分散減少法</h3>
+<p>モンテカルロのどの方法でも誤差は 1/√パス数で減ります。分散減少法が変えるのは傾きではなく線の高さです。対称変量と制御変量（期待値が正確にわかる割引後の満期価格）を組み合わせると、行使価格によってパス数の2.8倍から780倍分の効果があり、計算時間はほとんど増えませんでした。</p>
+
+<h2>実際の気配からインプライドボラティリティ</h2>
+<p>データは2026年12月21日の、遅延した S&amp;P 500 指数オプションの気配のスナップショットです。満期は8日から13か月までの11本、気配は約5,000件です。処理の流れは次のとおりです。</p>
+<ol>
+<li><b>フォワードと割引率は仮定せず、市場から求める。</b>プット・コール・パリティは行使価格に対する直線なので、最小二乗で各満期のフォワードと割引率が出ます。満期をまとめると、市場が織り込む金利は 5.06% でした。</li>
+<li><b>流動性のあるアウト・オブ・ザ・マネーだけを使う。</b></li>
+<li><b>裾でも失敗しないインプライドボラティリティの解法。</b>縮んでいく区間の中でニュートン法を使い、区間の外に出そうなときは二分法の1歩に切り替えます。裁定のない範囲の外にある価格には、間違った数字ではなく「ボラティリティなし」を返します。</li>
+<li><b>仲値からボラティリティを出し、売りと買いの気配から幅を出す。</b>これがスマイルの正直な誤差範囲です。</li>
+</ol>
+<p>アット・ザ・マネーのボラティリティは、8日物の約11%から13か月物の約18%まで上がり、アウト・オブ・ザ・マネーのプットはコールよりずっと割高でした。よく知られた株式のスキューです。1つの一定のボラティリティで見ると、14%アウト・オブ・ザ・マネーのプットはブラック–ショールズではほぼ価値ゼロなのに、市場ではお金が払われています。その差が、対数正規モデルにない暴落リスクです。</p>
+
+<h2>SVI 曲面と3種類の裁定チェック</h2>
+<p>各満期に Gatheral の SVI スマイルを当てはめました。ずれと曲率を固定すると SVI は残り3つのパラメータについて線形なので、重みつき最小二乗で厳密に解け、探索は2つのパラメータだけで済みます。最初に制約なしで当てはめたときは、データの中では完璧で外ではでたらめな結果が出ました。Roger Lee のモーメントの上限による制約でこれを直しました。</p>
+<ul>
+<li><b>当てはめたスマイル：</b>Gatheral のバタフライ条件 <code>g(k) ≥ 0</code> が11本すべてで成り立ちます。公表されている反例をこの検査が見つけられることもテストで確かめています。</li>
+<li><b>カレンダー：</b>調べたすべての対数マネーネスで、総分散が満期とともに増えています。</li>
+<li><b>気配そのもの（モデルなし）：</b>仲値では900件のバタフライ「違反」がありましたが、売りと買いの気配をまたいで取引すると、ほぼ残りません。行使価格が5ポイント刻みだと、隣同士の凸性は仲値の丸めより小さいからです。チャンスではなくノイズでした。</li>
+</ul>
+<p>6か月物と9か月物には、取引できそうに見える違反がありました。これは悪いデータで、いくつかのプットが隣の行使価格から約50%離れた値で気配が出ていて、どんなスプレッドでもその価値にはなりません。遅延した気配は同時刻のスナップショットではないからです。最初の当てはめから中央絶対偏差の5倍以上離れた気配を外して当てはめ直すと、これが消えます。裁定チェックがデータのフィルターも兼ねたわけです。</p>
+<p>正直な限界として、SVI が売りと買いの気配の幅の中に入るのは行使価格の13〜58%だけです。アット・ザ・マネーの指数オプションの気配幅は約0.1ボラティリティポイントで、5パラメータの曲線が追える細かさを超えています。短い満期では特にそうです。</p>
+
+<h2>同じ答えを返す C++ の計算部分</h2>
+<div class="tw"><table>
+<tr><th>処理</th><th>Python</th><th>C++（1スレッド）</th><th>速さ</th></tr>
+<tr><td>モンテカルロ、100万パス</td><td>0.423 秒</td><td>0.0178 秒</td><td>74倍（全スレッド）</td></tr>
+<tr><td>アメリカン・プット、2,000ステップのツリー</td><td>0.264 秒</td><td>0.0007 秒</td><td>365倍</td></tr>
+<tr><td>インプライドボラティリティ、4,435件</td><td>0.031 秒</td><td>0.0037 秒</td><td>8倍</td></tr>
+</table></div>
+<p class="cap">クラウド VM、4ハードウェアスレッド。</p>
+<p>標準ライブラリの正規分布はコンパイラによって結果が変わりうるので、乱数は自前で生成しています（xoshiro256** と極座標法）。パスは固定した64本のストリームに分けてスレッドに配るので、1スレッドでも8スレッドでもビット単位で同じ結果になり、それもテストで確かめています。</p>
+
+<h2>その上で：オプションのマーケットメイク（シミュレーション）</h2>
+<p>シミュレーション上のマーケットメイカーが、モデルの曲面のまわりでインプライドボラティリティ建てで10本のオプションに気配を出し、ベガに応じて気配を傾け、デルタを株でヘッジします。損益は1ドル残らず、スプレッド収益、ガンマ／セータ、ベガ、ヘッジしきれなかったデルタ、ヘッジコストに分けられ、その恒等式が 10⁻⁶ まで成り立つことをテストしています。<b>この節の数字はすべてシミュレーションです。</b>市場モデルは自分で決めたもので、各部分がどう影響し合うかを示すものであって、実際のデスクの収益ではありません。20通りの乱数で：</p>
+<ul>
+<li><b>ベガで気配を傾けると、日中のリスクが半分になる。</b>払うのはスプレッドの約1.5%で、情報を持った注文の流れが損失から利益に変わります。情報を持った買い手が来るとメイカーはベガのショートになり、傾きがすべての気配を上げますが、それはまさにボラティリティがこれから動く方向だからです。</li>
+<li><b>時計よりも幅でヘッジするほうがよい。</b>デルタが ±100株を超えたときだけヘッジし直すと、5分ごとのヘッジと同じリスクを60%のコストで得られます。</li>
+<li><b>ブラック–ショールズより悪くならないのは最小分散デルタだけ。</b>スポットとともにスマイルがずれる分だけを補正すると、ブックがベガを持っているときにはリスクがかえって増えました。逆向きでより大きいボラティリティ水準の動きを無視していたからです。</li>
+<li><b>1枚あたりの傾きは、気配の半幅よりずっと小さくしておく必要がある。</b>それを超えると、約定のたびに反対側の気配が公正価値を突き抜け、顧客に損な値で往復されてしまいます。</li>
+</ul>
+
+<h2>限界</h2>
+<ul>
+<li>気配は無料のデータ源から取った遅延データのスナップショット1回分です。本当の曲面は、同時刻の取引所品質のデータから作るものです。</li>
+<li>モデルは一定金利と配当利回りのブラック–ショールズです。アメリカン型で配当が離散的な SPY のオプションには、指数から求めた金利を渡す必要があります。</li>
+<li>マーケットメイクの結果は、パラメータがわかっていて顧客が気前のよいシミュレーションです。行同士を比べるもので、水準そのものを見るものではありません。</li>
+</ul>
+
+<div class="foot">
+<p>コードは、ほかの取引システムと一緒に非公開のリポジトリにあります。気配データはここでは公開していません。ご希望があればコードをお見せします。</p>
+<div class="more"><a class="btn" href="ocaml-matching-engine.html">次の記事：自分自身と照らし合わせるマッチングエンジン →</a><a class="btn" href="../#writing">記事一覧</a></div>
+</div>
+</div>
+</article>
+<footer>© 2026 Takumu Hata</footer>
+<script src="lang.js"></script>
+</body>
+</html>

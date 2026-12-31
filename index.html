@@ -225,7 +225,7 @@ footer{border-top:1px solid var(--line);padding:22px 0;color:var(--mute);font-si
           <div><h3><span lang="en">OCaml trading-systems portfolio</span><span lang="ja">OCaml の取引システム一式</span><span class="lock"><span lang="en">on request</span><span lang="ja">ご希望があれば共有</span></span></h3>
             <p lang="en">A matching engine, a multi-symbol exchange simulator with a drop copy, an ITCH 5.0 feed handler, and a real-time risk screen built on Jane Street's Incremental and Bonsai. Happy to share the code on request.</p>
             <p lang="ja">マッチングエンジン、ドロップコピー付きの複数銘柄の取引所シミュレータ、ITCH 5.0 フィードハンドラ、Jane Street の Incremental と Bonsai を使ったリアルタイムリスク画面。ご希望があればコードをお見せします。</p>
-            <p class="desc" style="margin:8px 0 0"><span lang="en">Write-ups: <a href="writing/itch-feed-handler.html">ITCH feed handler</a> · <a href="writing/tokyo-stat-arb.html">Tokyo stat arb</a> · <a href="writing/japan-etf-premium.html">ETF premiums</a></span><span lang="ja">技術記事：<a href="writing/itch-feed-handler.html">ITCH フィードハンドラ</a> · <a href="writing/tokyo-stat-arb.html">東証の統計的裁定</a> · <a href="writing/japan-etf-premium.html">ETF のプレミアム</a></span></p>
+            <p class="desc" style="margin:8px 0 0"><span lang="en">Write-ups: <a href="writing/itch-feed-handler.html">ITCH feed handler</a> · <a href="writing/tokyo-stat-arb.html">Tokyo stat arb</a> · <a href="writing/japan-etf-premium.html">ETF premiums</a> · <a href="writing/ocaml-matching-engine.html">matching engine</a> · <a href="writing/options-vol-surface.html">options</a></span><span lang="ja">技術記事：<a href="writing/itch-feed-handler.html">ITCH フィードハンドラ</a> · <a href="writing/tokyo-stat-arb.html">東証の統計的裁定</a> · <a href="writing/japan-etf-premium.html">ETF のプレミアム</a> · <a href="writing/ocaml-matching-engine.html">マッチングエンジン</a> · <a href="writing/options-vol-surface.html">オプション</a></span></p>
             <div class="tags"><span>#OCaml</span><span>#Incremental</span><span>#Bonsai</span></div></div></div></li>
         <li><div class="row">
           <div class="meta">Python<small><span lang="en">Robotics · team</span><span lang="ja">ロボティクス・チーム参加</span></small></div>
@@ -268,6 +268,18 @@ footer{border-top:1px solid var(--line);padding:22px 0;color:var(--mute);font-si
             <p lang="en">Premiums of four Tokyo-listed ETFs since 2009: equity ETFs snap back within a day, a bond ETF holds a lasting premium, and a NASDAQ-100 ETF's wide "premium" is mostly the overnight futures move.</p>
             <p lang="ja">東証上場 ETF 4本の2009年以降のプレミアム。株式 ETF の乖離は1日以内に戻り、国債 ETF には続くプレミアムがあり、NASDAQ-100 ETF の大きな「プレミアム」は大半が夜間の先物の動きでした。</p>
             <div class="tags"><span>#ETF</span><span>#NAV</span><span>#Arbitrage</span></div></div></a></li>
+        <li><a class="row" href="writing/ocaml-matching-engine.html">
+          <div class="meta">OCaml<small><span lang="en">Systems · testing</span><span lang="ja">システム・テスト</span></small></div>
+          <div><h3><span lang="en">A matching engine written once, tested four ways</span><span lang="ja">一度書いて、4通りに試すマッチングエンジン</span></h3>
+            <p lang="en">One set of matching rules running on four order-book data structures, about 2.1M requests/s with 20% cancels, and the reference-model, lockstep and mirror-symmetry tests that found real bugs.</p>
+            <p lang="ja">1つの約定ルールを4つの板のデータ構造で動かし、取消20%で毎秒約210万リクエスト。参照モデル、ロックステップ、鏡像対称のテストで本物のバグを見つけた話。</p>
+            <div class="tags"><span>#Matching engine</span><span>#Property testing</span><span>#OCaml</span></div></div></a></li>
+        <li><a class="row" href="writing/options-vol-surface.html">
+          <div class="meta">Python · C++<small><span lang="en">Derivatives · real data</span><span lang="ja">デリバティブ・実データ</span></small></div>
+          <div><h3><span lang="en">Pricing options three ways, and reading the S&amp;P 500 smile</span><span lang="ja">オプションを3通りで値付けし、S&amp;P 500 のスマイルを読む</span></h3>
+            <p lang="en">Black–Scholes, a binomial tree and Monte Carlo checked against each other; an SVI surface on real index option quotes with no arbitrage in the fit; and a simulated options market maker.</p>
+            <p lang="ja">ブラック–ショールズ、二項ツリー、モンテカルロを互いに照らし合わせ、実際の指数オプションの気配に裁定のない SVI 曲面を当てはめ、オプションのマーケットメイクをシミュレーションした話。</p>
+            <div class="tags"><span>#Implied volatility</span><span>#SVI</span><span>#Market making</span></div></div></a></li>
       </ul>
     </section>
 
