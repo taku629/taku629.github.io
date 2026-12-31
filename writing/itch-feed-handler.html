@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en" data-title-en="Rebuilding Nasdaq's order book from the raw feed | Takumu Hata" data-title-ja="Nasdaq の生データから板を組み立てる | Takumu Hata">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rebuilding Nasdaq's order book from the raw feed | Takumu Hata</title>
+<meta name="claude:search" content="A bilingual (English and Japanese) technical article about a market-data feed handler that rebuilds an exchange order book from a binary feed, written in two languages and benchmarked on real exchange data. Readers switch language with a toggle and read tables of throughput and latency. Plain white academic blog style.">
+<meta name="description" content="An ITCH 5.0 feed handler in C++ and OCaml: design, measurements on a real Nasdaq session, and what the numbers taught me. / C++ と OCaml で書いた ITCH 5.0 フィードハンドラの設計、実データでの計測、そこから学んだこと。">
+<link rel="stylesheet" href="article.css">
+</head>
+<body>
+<header class="nav"><div class="in">
+  <a class="brand" href="../">Takumu Hata</a>
+  <nav class="links" aria-label="Site">
+    <a href="../#writing"><span lang="en">Writing</span><span lang="ja">技術記事</span></a>
+    <span class="lang" role="group" aria-label="Language"><button type="button" data-set="en" aria-pressed="true">EN</button><button type="button" data-set="ja" aria-pressed="false">日本語</button></span>
+  </nav>
+</div></header>
+
+<article>
+<!-- ===================== English ===================== -->
+<div lang="en">
+<p class="kicker">Market data · C++ · OCaml</p>
+<h1>Rebuilding Nasdaq's order book from the raw feed</h1>
+<p class="byline">Takumu Hata · December 2026</p>
+
+<div class="summary">
+<p>I wrote a feed handler for <b>Nasdaq TotalView-ITCH 5.0</b>, the exchange's binary market-data format, twice: once in C++ and once in OCaml. It reads every message and rebuilds the book for every symbol.</p>
+<ul>
+<li>On the first 48.4 million messages of Nasdaq's published 30 January 2019 session (8,713 symbols, up to 10:00), the fastest C++ version processes <b>8.93M messages/s</b> with a p99.9 of <b>702 ns</b> per message. The OCaml version reaches <b>5.17M messages/s</b>.</li>
+<li>The two languages print byte-identical books, so each checks the other.</li>
+<li>The biggest lessons: memory layout decides speed far more than instructions or language, and a second thread only pays once the decoder has real work to do.</li>
+</ul>
+</div>
+
+<h2>The problem: an order you have to remember</h2>
+<p>ITCH is a stream of fixed-length binary messages. Every integer is big-endian, timestamps are nanoseconds since midnight, and prices are 32-bit integers with four implied decimals ($196.0108 is 1960108), so prices are never floating point.</p>
+<p>Only six message types change the visible book: add (two kinds), executed, executed with price, cancel, delete and replace. The catch is that executions, cancels and deletes carry <b>only an order reference number</b>, not the symbol, side or price. To know which price level to change, the handler has to remember every live order. On the real day there were about 1.6 million of them at the peak. That lookup is the heart of the problem, and it is where all the time goes.</p>
+
+<h2>How I know the books are right</h2>
+<p>Speed means nothing if the book is wrong, so correctness came first:</p>
+<ul>
+<li><b>On real data.</b> Across all 48.4 million messages, every execution, cancel, delete and replace refers to an order the handler already knows, and none removes more shares than the order had. A single parsing bug would break this almost immediately.</li>
+<li><b>Two languages, one answer.</b> The OCaml handler prints exactly what the C++ one prints. A script compares every symbol at five times of day on two synthetic days (127 comparisons), and CI compares the statistics and the AAPL, MSFT, SPY and QQQ books on the real data.</li>
+<li><b>Against the specification.</b> Test messages are typed out byte by byte from the specification's field tables, not produced by my own encoder, so a shared mistake in encoder and decoder cannot hide.</li>
+<li><b>Against an independent model.</b> A synthetic-data generator keeps its own simple list of live orders, and every book must match it, aggregated by price, every thousand events.</li>
+<li><b>Sanitizers.</b> Tests run under AddressSanitizer and UBSan, and the multithreaded parts under ThreadSanitizer.</li>
+</ul>
+
+<h2>Design</h2>
+<p><b>Zero-copy decoding.</b> The handler never builds a message struct. It reads each field straight from the memory-mapped file at the offset the specification gives.</p>
+<p><b>One loop, any book.</b> The message loop is a C++ template over the book type (in OCaml, a functor), so the same code drives every book and there is no virtual call per message.</p>
+<p><b>A book built from two swappable parts</b>, so each idea can be measured on its own:</p>
+<div class="tw"><table>
+<tr><th>Book</th><th>Orders by reference</th><th>Price levels</th></tr>
+<tr><td>std</td><td>std::unordered_map</td><td>std::map per side</td></tr>
+<tr><td>flat+map</td><td>flat open-addressing table</td><td>std::map per side</td></tr>
+<tr><td>umap+vec</td><td>std::unordered_map</td><td>sorted vector per side</td></tr>
+<tr><td>flat</td><td>flat open-addressing table</td><td>sorted vector per side</td></tr>
+</table></div>
+<p>The flat table is one array of 24-byte slots with linear probing, kept at most half full, with backward-shift deletion so no tombstones pile up as millions of orders come and go. A lookup is usually one cache miss. The sorted vector keeps the best price at the back, because almost every message touches the first few levels.</p>
+
+<h2>Results on the real session</h2>
+<div class="tw"><table>
+<tr><th>Book</th><th>Messages/s</th><th>ns/message</th><th>Allocations/message</th><th>p50</th><th>p99</th><th>p99.9</th></tr>
+<tr><td>std</td><td>2.99M</td><td>335</td><td>0.723</td><td>252 ns</td><td>1,824 ns</td><td>2,564 ns</td></tr>
+<tr><td>flat+map</td><td>4.71M</td><td>212</td><td>0.201</td><td>203 ns</td><td>1,454 ns</td><td>1,972 ns</td></tr>
+<tr><td>umap+vec</td><td>4.83M</td><td>207</td><td>0.523</td><td>151 ns</td><td>936 ns</td><td>1,405 ns</td></tr>
+<tr class="hi"><td>flat</td><td>8.93M</td><td>112</td><td>0.000</td><td>172 ns</td><td>505 ns</td><td>702 ns</td></tr>
+</table></div>
+<p class="cap">48.4M messages of Nasdaq's 2019-01-30 sample day, on a GitHub Actions runner. Latency is measured per message with the CPU's time stamp counter and includes about 19 ns of measurement cost. Throughput is a separate, untimed run.</p>
+
+<h3>What the numbers taught me</h3>
+<ul>
+<li><b>Memory, not instructions, is the cost.</b> On a synthetic day small enough to fit in cache, the flat table is about 1.6x faster than the standard one. On a day with a million live orders it is 4x faster. The work per message is the same; the number of cache misses per lookup is not.</li>
+<li><b>Real books stress the levels more than my synthetic ones did.</b> On real data, fixing the price levels alone (umap+vec) beats fixing the order table alone (flat+map). Real books have many more price levels appearing and disappearing, and with <code>std::map</code> each new level is a heap allocation.</li>
+<li><b>Growing a table has a price in the tail.</b> Each doubling rehashes every order inside one message's time. The worst message took 30 to 64 ms with a growing table and 1.5 ms with the table sized for the day up front. A production handler sizes its tables before the open.</li>
+<li><b>Measuring changes what is measured.</b> The fences around each timing stop the CPU from overlapping one message's cache misses with the next, so the timed mean (about 300 ns on the large synthetic day) is higher than the untimed 146 ns. Both are true: one is how long a single message takes, the other how fast a stream goes through.</li>
+</ul>
+
+<h2>A lock-free hand-off and a memory pool</h2>
+<p>Two things production feed handlers are expected to have, built and measured the same way:</p>
+<ul>
+<li><b>A memory pool</b> under the standard book removes every per-order allocation and gives <b>+23–27%</b> throughput. But the flat book is still 2.3x faster than the pooled one: a pool takes away <code>malloc</code>, not the pointer chasing, and the pointer chasing is what costs.</li>
+<li><b>A lock-free ring</b> between a decoder thread and a book thread. My first ring kept separate head and tail indices, and the consumer needed two dependent cache misses per message: one to learn a slot was ready, one to read it. The final design puts an 8-byte sequence number in the same 64-byte cell as the message, so the line that says "ready" is the line with the data. That cut median latency by 210–260 ns compared with the classic ring.</li>
+<li><b>Lock-free against locks:</b> 4–7x the throughput and 12–32x lower median latency than a mutex or condition-variable queue. Neither locked queue keeps up with 4M messages/s.</li>
+<li><b>The surprise: one thread is fastest for this handler.</b> Framing a message takes a few nanoseconds, and handing it to another core costs more than that, so the pipeline lowers throughput by 25–40%. It starts to pay once the decoder does real work (network stack, sequence checks): with 60 ns of decoder work per message the two-thread version is 1.3–1.6x faster, with 120 ns 2.1x.</li>
+</ul>
+<p>The ring and pool tests run under ThreadSanitizer. To make sure the stress tests actually have teeth, I weakened the producer's <code>release</code> store to <code>relaxed</code>, and TSan reported the race at once.</p>
+
+<h2>C++ against OCaml</h2>
+<div class="tw"><table>
+<tr><th>Book</th><th>Messages/s</th><th>p50</th><th>p99.9</th><th>p99.99</th><th>Major GCs</th></tr>
+<tr><td>C++ std</td><td>2.99M</td><td>252 ns</td><td>2,564 ns</td><td>12.0 µs</td><td>–</td></tr>
+<tr class="hi"><td>C++ flat</td><td>8.93M</td><td>172 ns</td><td>702 ns</td><td>9.3 µs</td><td>–</td></tr>
+<tr><td>OCaml std</td><td>1.25M</td><td>468 ns</td><td>8,283 ns</td><td>1,010 µs</td><td>112</td></tr>
+<tr><td>OCaml flat</td><td>5.17M</td><td>191 ns</td><td>1,454 ns</td><td>10.1 µs</td><td>3</td></tr>
+</table></div>
+<p class="cap">Same real-data run.</p>
+<ul>
+<li><b>Data layout matters more than the language.</b> OCaml with flat arrays is 1.7x faster than C++ with node-based containers on the real data.</li>
+<li><b>The GC shows up in the tail, not the median.</b> The idiomatic OCaml book allocates about 40 words per message, which costs over a hundred major collections and a p99.99 of a millisecond. The flat book allocates only when its table grows, and its p99.99 is close to C++.</li>
+<li><b>Three small OCaml traps cost more than any data-structure change:</b> an unannotated comparison that fell back to polymorphic compare (over a third of all instructions), a boxed <code>int64</code> from an ordinary library call, and a local recursive function that allocated a closure on every lookup.</li>
+</ul>
+
+<h2>Limits of these numbers</h2>
+<p>The benchmarks ran on a shared cloud VM and a GitHub runner, and move by 10–20% between runs. Above p99.9 the tail is mostly the machine itself (the hypervisor taking the CPU away), not the code; a real deployment would pin the handler to an isolated core. I could not read hardware performance counters on either machine, and I measured the first 1.5 GB of the day rather than the whole session.</p>
+
+<div class="foot">
+<p>The code lives in a private repository with the rest of my trading-systems work. I'm happy to walk through it or share it on request.</p>
+<div class="more"><a class="btn" href="tokyo-stat-arb.html">Next: a real signal that doesn't pay →</a><a class="btn" href="../#writing">All articles</a></div>
+</div>
+</div>
+
+<!-- ===================== 日本語 ===================== -->
+<div lang="ja">
+<p class="kicker">マーケットデータ · C++ · OCaml</p>
+<h1>Nasdaq の生データから板を組み立てる：ITCH フィードハンドラ</h1>
+<p class="byline">Takumu Hata · 2026年12月</p>
+
+<div class="summary">
+<p>Nasdaq のバイナリ形式のマーケットデータ <b>TotalView-ITCH 5.0</b> を読むフィードハンドラを、C++ と OCaml の2つの言語で書きました。すべてのメッセージを読み、全銘柄の板を組み立てます。</p>
+<ul>
+<li>Nasdaq が公開している 2019年1月30日の実データの先頭 4,840万メッセージ（8,713銘柄、10時まで）で、最速の C++ 版は<b>毎秒 893万メッセージ</b>、1メッセージあたりの p99.9 は <b>702 ns</b>。OCaml 版は<b>毎秒 517万メッセージ</b>です。</li>
+<li>2つの言語の出力する板はバイト単位で一致し、互いの答え合わせになっています。</li>
+<li>一番の学びは、速さを決めるのは命令数や言語よりもメモリの並べ方だということと、2スレッド化はデコーダ側に本当の仕事があるときだけ得になるということでした。</li>
+</ul>
+</div>
+
+<h2>問題：注文を覚えておかないといけない</h2>
+<p>ITCH は固定長のバイナリメッセージの列です。整数はすべてビッグエンディアン、時刻は0時からのナノ秒、価格は小数点以下4桁を暗黙に持つ32ビット整数（196.0108 ドルなら 1960108）なので、価格に浮動小数点は出てきません。</p>
+<p>板の見た目を変えるメッセージは6種類だけです（新規注文2種、約定、価格つき約定、一部取消、削除、訂正）。難しいのは、約定・取消・削除のメッセージには<b>注文番号しか入っていない</b>ことです。銘柄も売り買いも価格もありません。どの価格帯を変えればいいか知るには、生きている注文をすべて覚えておく必要があります。実データでは、ピーク時に約160万件ありました。この検索が問題の核心で、時間のほとんどはここで使われます。</p>
+
+<h2>板が正しいことをどう確かめたか</h2>
+<p>板が間違っていたら速さに意味はないので、まず正しさから固めました。</p>
+<ul>
+<li><b>実データで。</b>4,840万メッセージすべてで、約定・取消・削除・訂正はハンドラが知っている注文を指し、注文の株数より多く減らすものは1件もありませんでした。読み取りにバグがあれば、ほぼすぐにこれが崩れます。</li>
+<li><b>2つの言語で同じ答え。</b>OCaml 版は C++ 版とまったく同じ出力をします。合成データ2日分で全銘柄を1日5つの時刻で比べ（127通り）、実データでは CI が統計と AAPL・MSFT・SPY・QQQ の板を比べています。</li>
+<li><b>仕様書と。</b>テスト用のメッセージは自作のエンコーダではなく、仕様書のフィールド表から1バイトずつ手で書き起こしています。エンコーダとデコーダが同じ間違いをしても見逃さないためです。</li>
+<li><b>独立したモデルと。</b>合成データの生成器は、板とはコードを共有しない単純な注文リストを持っていて、1,000イベントごとにすべての板がそれを価格ごとに集計したものと一致しなければなりません。</li>
+<li><b>サニタイザ。</b>テストは AddressSanitizer と UBSan で、マルチスレッド部分は ThreadSanitizer でも動かしています。</li>
+</ul>
+
+<h2>設計</h2>
+<p><b>ゼロコピーで読む。</b>メッセージを構造体に詰め替えず、メモリマップしたファイルから仕様書のオフセットで各フィールドを直接読みます。</p>
+<p><b>ループは1つ、板は差し替え可能。</b>メッセージのループは板の型を引数にとる C++ のテンプレート（OCaml ではファンクタ）なので、どの板も同じコードで動き、メッセージごとの仮想関数呼び出しはありません。</p>
+<p><b>板を2つの部品に分けて組み合わせる。</b>アイデアを1つずつ測るためです。</p>
+<div class="tw"><table>
+<tr><th>板</th><th>注文番号 → 注文</th><th>価格帯</th></tr>
+<tr><td>std</td><td>std::unordered_map</td><td>片側ごとに std::map</td></tr>
+<tr><td>flat+map</td><td>フラットなオープンアドレス表</td><td>片側ごとに std::map</td></tr>
+<tr><td>umap+vec</td><td>std::unordered_map</td><td>片側ごとにソート済み配列</td></tr>
+<tr><td>flat</td><td>フラットなオープンアドレス表</td><td>片側ごとにソート済み配列</td></tr>
+</table></div>
+<p>フラットな表は 24 バイトのスロットを並べた1本の配列で、線形探索、使用率は最大半分、削除は後ろ詰め（backward-shift）にして、何百万件の注文が出入りしても墓標が溜まらないようにしています。検索はたいていキャッシュミス1回で済みます。ソート済み配列は最良気配を末尾に置きます。ほぼすべてのメッセージが上位数本の価格帯しか触らないからです。</p>
+
+<h2>実データでの結果</h2>
+<div class="tw"><table>
+<tr><th>板</th><th>メッセージ/秒</th><th>ns/メッセージ</th><th>確保回数/メッセージ</th><th>p50</th><th>p99</th><th>p99.9</th></tr>
+<tr><td>std</td><td>299万</td><td>335</td><td>0.723</td><td>252 ns</td><td>1,824 ns</td><td>2,564 ns</td></tr>
+<tr><td>flat+map</td><td>471万</td><td>212</td><td>0.201</td><td>203 ns</td><td>1,454 ns</td><td>1,972 ns</td></tr>
+<tr><td>umap+vec</td><td>483万</td><td>207</td><td>0.523</td><td>151 ns</td><td>936 ns</td><td>1,405 ns</td></tr>
+<tr class="hi"><td>flat</td><td>893万</td><td>112</td><td>0.000</td><td>172 ns</td><td>505 ns</td><td>702 ns</td></tr>
+</table></div>
+<p class="cap">Nasdaq の 2019-01-30 サンプル日の 4,840万メッセージ、GitHub Actions のランナーで計測。レイテンシは CPU のタイムスタンプカウンタで1メッセージずつ測り、約 19 ns の計測コストを含みます。スループットは計測なしの別の実行です。</p>
+
+<h3>数字から学んだこと</h3>
+<ul>
+<li><b>コストは命令ではなくメモリ。</b>キャッシュに収まる小さな合成データでは、フラットな表は標準のものより約1.6倍速いだけですが、生きている注文が100万件ある日では4倍速くなります。1メッセージの仕事量は同じで、変わるのは1回の検索で起きるキャッシュミスの数です。</li>
+<li><b>実際の板は、自分の合成データより価格帯の出入りが激しい。</b>実データでは、価格帯だけを直した板（umap+vec）が、注文表だけを直した板（flat+map）に勝ちました。実際の板では価格帯が頻繁に生まれては消え、<code>std::map</code> ではそのたびにヒープ確保が起きるからです。</li>
+<li><b>表の拡張はテールで代償を払う。</b>表を倍にするたびに全注文を1メッセージの時間内で再ハッシュします。最悪のメッセージは、拡張する表で 30〜64 ms、最初から1日分の大きさを確保した表で 1.5 ms でした。本番のハンドラは寄り付き前に表の大きさを決めておきます。</li>
+<li><b>測ると、測っているものが変わる。</b>1件ずつ時間を測るためのフェンスが、前後のメッセージのキャッシュミスを重ねて処理する CPU の働きを止めるので、計測ありの平均（大きな合成データで約 300 ns）は計測なしの 146 ns より長くなります。どちらも正しく、前者は1メッセージ単独の時間、後者は流れとして通る速さです。</li>
+</ul>
+
+<h2>ロックフリーの受け渡しとメモリプール</h2>
+<p>本番のフィードハンドラに期待される2つの仕組みも、同じやり方で作って測りました。</p>
+<ul>
+<li><b>メモリプール</b>を標準の板の下に入れると、注文ごとのメモリ確保がなくなり、スループットは <b>23〜27% 向上</b>しました。それでもフラットな板はプール版より2.3倍速いままです。プールが消すのは <code>malloc</code> であって、ポインタをたどるコストではなく、高いのは後者だからです。</li>
+<li><b>ロックフリーのリングバッファ</b>をデコーダのスレッドと板のスレッドの間に置きました。最初の実装は先頭と末尾のインデックスを別々に持つ定番の形で、受け手は1メッセージごとに依存したキャッシュミスを2回払っていました（「準備できた」を知る1回と、中身を読む1回）。最終版では 64 バイトのセルの中にメッセージと 8 バイトの通し番号を一緒に入れ、「準備できた」を知らせる行とデータの行を同じにしました。これで中央値のレイテンシが定番のリングより 210〜260 ns 短くなりました。</li>
+<li><b>ロックフリーとロックの比較：</b>mutex や条件変数のキューに比べ、スループットは4〜7倍、中央値のレイテンシは12〜32分の1です。ロックを使う2つのキューは、毎秒400万メッセージについていけませんでした。</li>
+<li><b>意外だったのは、このハンドラでは1スレッドが一番速いこと。</b>メッセージの切り出しは数ナノ秒の仕事で、別のコアに渡すコストのほうが大きいため、2スレッドにするとスループットが25〜40%落ちます。得になるのはデコーダ側に本当の仕事（ネットワーク処理、通し番号のチェックなど）があるときで、1メッセージ 60 ns の仕事なら2スレッド版が1.3〜1.6倍、120 ns なら2.1倍速くなりました。</li>
+</ul>
+<p>リングとプールのテストは ThreadSanitizer でも動かしています。ストレステストが本当にバグを捕まえられるか確かめるため、送り手の <code>release</code> ストアをわざと <code>relaxed</code> に弱めてみたところ、TSan はすぐにデータ競合を報告しました。</p>
+
+<h2>C++ と OCaml の比較</h2>
+<div class="tw"><table>
+<tr><th>板</th><th>メッセージ/秒</th><th>p50</th><th>p99.9</th><th>p99.99</th><th>メジャー GC</th></tr>
+<tr><td>C++ std</td><td>299万</td><td>252 ns</td><td>2,564 ns</td><td>12.0 µs</td><td>–</td></tr>
+<tr class="hi"><td>C++ flat</td><td>893万</td><td>172 ns</td><td>702 ns</td><td>9.3 µs</td><td>–</td></tr>
+<tr><td>OCaml std</td><td>125万</td><td>468 ns</td><td>8,283 ns</td><td>1,010 µs</td><td>112</td></tr>
+<tr><td>OCaml flat</td><td>517万</td><td>191 ns</td><td>1,454 ns</td><td>10.1 µs</td><td>3</td></tr>
+</table></div>
+<p class="cap">同じ実データでの計測です。</p>
+<ul>
+<li><b>言語よりデータの並べ方。</b>実データでは、フラットな配列を使った OCaml が、ノードベースのコンテナを使った C++ より1.7倍速くなりました。</li>
+<li><b>GC は中央値ではなくテールに出る。</b>素直に書いた OCaml の板は1メッセージあたり約40ワードを確保し、メジャー GC が100回以上走って p99.99 は1ミリ秒に達します。フラットな板は表の拡張のときしか確保せず、p99.99 は C++ とほぼ同じです。</li>
+<li><b>OCaml の小さな落とし穴3つが、どのデータ構造の変更よりも効いた：</b>型注釈のない比較関数が多相比較になっていたこと（全命令の3分の1以上）、普通のライブラリ関数から返る <code>int64</code> がボックス化されていたこと、ローカルな再帰関数が検索のたびにクロージャを確保していたことです。</li>
+</ul>
+
+<h2>この数字の限界</h2>
+<p>計測は共有のクラウド VM と GitHub のランナーで行っていて、実行ごとに10〜20%ぶれます。p99.9 より上のテールはコードではなく主にマシン側（ハイパーバイザが CPU を取り上げること）によるもので、本番なら隔離したコアにハンドラを固定します。どちらのマシンでもハードウェアの性能カウンタは読めず、測ったのは1日全体ではなく先頭の 1.5 GB です。</p>
+
+<div class="foot">
+<p>コードは、ほかの取引システムと一緒に非公開のリポジトリにあります。ご希望があれば、説明しながらお見せします。</p>
+<div class="more"><a class="btn" href="tokyo-stat-arb.html">次の記事：儲からない本物のシグナル →</a><a class="btn" href="../#writing">記事一覧</a></div>
+</div>
+</div>
+</article>
+<footer>© 2026 Takumu Hata</footer>
+<script src="lang.js"></script>
+</body>
+</html>

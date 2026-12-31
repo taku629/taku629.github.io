@@ -84,6 +84,7 @@ footer{border-top:1px solid var(--line);padding:22px 0;color:var(--mute);font-si
     <a href="#about"><span lang="en">About</span><span lang="ja">自己紹介</span></a>
     <a class="opt" href="#news"><span lang="en">News</span><span lang="ja">お知らせ</span></a>
     <a href="#projects"><span lang="en">Projects</span><span lang="ja">プロジェクト</span></a>
+    <a href="#writing"><span lang="en">Writing</span><span lang="ja">技術記事</span></a>
     <a class="opt" href="#competitions"><span lang="en">Competitions</span><span lang="ja">コンテスト</span></a>
     <a class="opt" href="#contact"><span lang="en">Contact</span><span lang="ja">連絡先</span></a>
     <span class="lang" role="group" aria-label="Language">
@@ -200,6 +201,7 @@ footer{border-top:1px solid var(--line);padding:22px 0;color:var(--mute);font-si
           <div><h3><span lang="en">OCaml trading-systems portfolio</span><span lang="ja">OCaml の取引システム一式</span><span class="lock"><span lang="en">on request</span><span lang="ja">ご希望があれば共有</span></span></h3>
             <p lang="en">A matching engine, a multi-symbol exchange simulator with a drop copy, an ITCH 5.0 feed handler, and a real-time risk screen built on Jane Street's Incremental and Bonsai. Happy to share the code on request.</p>
             <p lang="ja">マッチングエンジン、ドロップコピー付きの複数銘柄の取引所シミュレータ、ITCH 5.0 フィードハンドラ、Jane Street の Incremental と Bonsai を使ったリアルタイムリスク画面。ご希望があればコードをお見せします。</p>
+            <p class="desc" style="margin:8px 0 0"><span lang="en">Write-ups: <a href="writing/itch-feed-handler.html">ITCH feed handler</a> · <a href="writing/tokyo-stat-arb.html">Tokyo stat arb</a> · <a href="writing/japan-etf-premium.html">ETF premiums</a></span><span lang="ja">技術記事：<a href="writing/itch-feed-handler.html">ITCH フィードハンドラ</a> · <a href="writing/tokyo-stat-arb.html">東証の統計的裁定</a> · <a href="writing/japan-etf-premium.html">ETF のプレミアム</a></span></p>
             <div class="tags"><span>#OCaml</span><span>#Incremental</span><span>#Bonsai</span></div></div></div></li>
         <li><a class="row" href="https://github.com/taku629/QUANT-RUSH">
           <div class="meta">TypeScript<small><span lang="en">Game</span><span lang="ja">ゲーム</span></small></div>
@@ -212,6 +214,31 @@ footer{border-top:1px solid var(--line);padding:22px 0;color:var(--mute);font-si
         <span lang="en">More research labs on derivatives, rates, credit, tail risk and systematic trading are on <a href="https://github.com/taku629?tab=repositories">GitHub</a>.</span>
         <span lang="ja">デリバティブ、金利、クレジット、テールリスク、システマティック運用のリサーチも <a href="https://github.com/taku629?tab=repositories">GitHub</a> にあります。</span>
       </p>
+    </section>
+
+    <section class="sec" id="writing">
+      <h2><span lang="en">Writing</span><span lang="ja">技術記事</span></h2>
+      <p class="desc"><span lang="en">Design, measurements and lessons from projects whose code is private</span><span lang="ja">コードは非公開のプロジェクトについて、設計・計測結果・学んだことを書いています</span></p>
+      <ul class="items">
+        <li><a class="row" href="writing/itch-feed-handler.html">
+          <div class="meta">C++ · OCaml<small><span lang="en">Market data</span><span lang="ja">マーケットデータ</span></small></div>
+          <div><h3><span lang="en">Rebuilding Nasdaq's order book from the raw feed</span><span lang="ja">Nasdaq の生データから板を組み立てる：ITCH フィードハンドラ</span></h3>
+            <p lang="en">An ITCH 5.0 feed handler in two languages: 8.93M messages/s and p99.9 of 702 ns on a real Nasdaq session, books that match byte for byte across C++ and OCaml, and why one thread beat a lock-free pipeline.</p>
+            <p lang="ja">2つの言語で書いた ITCH 5.0 フィードハンドラ。Nasdaq の実データで毎秒 893万メッセージ・p99.9 は 702 ns、C++ と OCaml の板はバイト単位で一致。ロックフリーのパイプラインより1スレッドが速かった理由も。</p>
+            <div class="tags"><span>#ITCH 5.0</span><span>#Low latency</span><span>#Lock-free</span></div></div></a></li>
+        <li><a class="row" href="writing/tokyo-stat-arb.html">
+          <div class="meta">Python<small><span lang="en">Research · real data</span><span lang="ja">リサーチ・実データ</span></small></div>
+          <div><h3><span lang="en">A real signal that doesn't pay: PCA residual reversal in Tokyo stocks</span><span lang="ja">本物だが儲からないシグナル：東証大型株の PCA 残差リバーサル</span></h3>
+            <p lang="en">Avellaneda–Lee statistical arbitrage on 117 large Tokyo stocks, 2013–2026. The signal survives every correction for testing 96 settings, yet none of them makes money at 10 bp a trade.</p>
+            <p lang="ja">東証大型株117銘柄（2013〜2026年）での Avellaneda–Lee 型の統計的裁定。96通りの設定を試したことへのどの補正でもシグナルは残るのに、1回 10 bp のコストではどれも儲かりません。</p>
+            <div class="tags"><span>#Statistical arbitrage</span><span>#Multiple testing</span><span>#Japanese equities</span></div></div></a></li>
+        <li><a class="row" href="writing/japan-etf-premium.html">
+          <div class="meta">Python<small><span lang="en">Research · real data</span><span lang="ja">リサーチ・実データ</span></small></div>
+          <div><h3><span lang="en">How far Japanese ETFs stray from NAV</span><span lang="ja">日本の ETF は NAV からどれだけ離れるか</span></h3>
+            <p lang="en">Premiums of four Tokyo-listed ETFs since 2009: equity ETFs snap back within a day, a bond ETF holds a lasting premium, and a NASDAQ-100 ETF's wide "premium" is mostly the overnight futures move.</p>
+            <p lang="ja">東証上場 ETF 4本の2009年以降のプレミアム。株式 ETF の乖離は1日以内に戻り、国債 ETF には続くプレミアムがあり、NASDAQ-100 ETF の大きな「プレミアム」は大半が夜間の先物の動きでした。</p>
+            <div class="tags"><span>#ETF</span><span>#NAV</span><span>#Arbitrage</span></div></div></a></li>
+      </ul>
     </section>
 
     <section class="sec" id="competitions">

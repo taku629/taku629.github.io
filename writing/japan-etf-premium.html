@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en" data-title-en="How far Japanese ETFs stray from NAV | Takumu Hata" data-title-ja="日本の ETF は NAV からどれだけ離れるか | Takumu Hata">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How far Japanese ETFs stray from NAV | Takumu Hata</title>
+<meta name="claude:search" content="A bilingual (English and Japanese) research article measuring how far Tokyo-listed ETFs trade from their net asset value, how long gaps last, and why a foreign-asset ETF's premium reflects time zones. Readers switch language and read result tables. Plain white academic blog style.">
+<meta name="description" content="Premiums and discounts of four Tokyo-listed ETFs against NAV since 2009: how big, how long they last, and why a foreign-asset ETF's premium is mostly not mispricing. / 東証上場 ETF 4本の NAV に対するプレミアム・ディスカウント（2009年〜）：大きさ、続く長さ、海外資産 ETF のプレミアムが乖離ではない理由。">
+<link rel="stylesheet" href="article.css">
+</head>
+<body>
+<header class="nav"><div class="in">
+  <a class="brand" href="../">Takumu Hata</a>
+  <nav class="links" aria-label="Site">
+    <a href="../#writing"><span lang="en">Writing</span><span lang="ja">技術記事</span></a>
+    <span class="lang" role="group" aria-label="Language"><button type="button" data-set="en" aria-pressed="true">EN</button><button type="button" data-set="ja" aria-pressed="false">日本語</button></span>
+  </nav>
+</div></header>
+
+<article>
+<!-- ===================== English ===================== -->
+<div lang="en">
+<p class="kicker">ETFs · Market microstructure · Japan</p>
+<h1>How far Japanese ETFs stray from NAV</h1>
+<p class="byline">Takumu Hata · December 2026</p>
+
+<div class="summary">
+<p>An ETF's price should stay close to the value of what it holds (its NAV), because authorised participants can create and redeem shares whenever the gap pays for their costs. I built a monitor that measures how big the gap gets and how long it lasts, and ran it on <b>four Tokyo-listed ETFs from 2009 to December 2026</b>.</p>
+<ul>
+<li><b>TOPIX and Nikkei 225 ETFs:</b> nine days in ten the gap is within about ±19 bps, and a gap halves in under a day.</li>
+<li><b>A Japanese government bond ETF:</b> a small but lasting premium, above NAV on 67% of days, with runs of up to 41 days.</li>
+<li><b>A NASDAQ-100 ETF listed in Tokyo:</b> an average gap five times the equity ETFs', with no memory at all. That is the signature of a time-zone effect, not of mispricing.</li>
+</ul>
+</div>
+
+<h2>What is measured</h2>
+<div class="formula">premium = close / NAV − 1        (in basis points)
+half-life = ln(0.5) / ln(φ)       (φ: AR(1) coefficient of the daily premium)</div>
+<p>For each fund: the level and spread of the premium, its tails, how fast it decays (the AR(1) coefficient and its half-life), autocorrelation over several days, and the longest run of same-sign days.</p>
+<p>Two details decide whether the answer is right at all:</p>
+<ul>
+<li><b>Use the unadjusted close.</b> NAV per share is not adjusted for distributions, so on an ex-dividend day both fall together. A dividend-adjusted close would show a fake premium before every distribution.</li>
+<li><b>Split dates in price data can be wrong.</b> The price source was off by the split ratio for a day or two around three splits. No ETF trades at half or double its NAV, so the monitor refuses days where price and NAV differ by more than 2x and lists them, and I corrected the price files by the issuers' split ratios.</li>
+</ul>
+
+<h2>Results on real data</h2>
+<div class="tw"><table>
+<tr><th>Fund</th><th>Days</th><th>Mean</th><th>Std</th><th>Mean |prem|</th><th>5th / 95th pct</th><th>Days &gt; 50 bps</th><th>AR(1) φ</th><th>Half-life</th><th>Longest run</th></tr>
+<tr><td>1306 TOPIX</td><td>4,394</td><td>−1.3</td><td>21.1</td><td>9.8</td><td>−18.9 / +16.4</td><td>1.2%</td><td>0.30</td><td>0.6 d</td><td>14</td></tr>
+<tr><td>1321 Nikkei 225</td><td>4,394</td><td>−0.4</td><td>20.4</td><td>9.9</td><td>−18.4 / +19.6</td><td>1.7%</td><td>0.20</td><td>0.4 d</td><td>14</td></tr>
+<tr><td>2510 JGB</td><td>2,207</td><td>+6.8</td><td>23.6</td><td>15.1</td><td>−19.9 / +34.8</td><td>3.1%</td><td>0.18</td><td>0.4 d</td><td>41</td></tr>
+<tr><td>1545 NASDAQ-100</td><td>4,001</td><td>−1.6</td><td>74.8</td><td>50.6</td><td>−108.7 / +110.9</td><td>36.7%</td><td>−0.01</td><td>0.0 d</td><td>27</td></tr>
+</table></div>
+<p class="cap">Premium in bps; NAV up to 28 December 2026. 1306 and 1321 from January 2009, 2510 from December 2017, 1545 from August 2010. NAV comes from a third-party mirror of the issuer's published NAV history (checked against the issuer's file), closes from a public price source; the issuer's site was down for maintenance when I ran this.</p>
+
+<h3>Equity ETFs: no lasting gap</h3>
+<p>For TOPIX and the Nikkei 225 the premium averages about zero, and a gap halves within a day, which is what working arbitrage looks like. The tails are fat, though: about 1% of days are beyond 100 bps, with extremes of −236 and +404 bps. I have not checked those days one by one; some may be real dislocations, some errors in the data.</p>
+
+<h3>The bond ETF: a premium that lasts</h3>
+<p>The JGB ETF traded above NAV on 67% of days, at +6.8 bps on average, with runs of up to 41 days. Its lag-1 autocorrelation is low (0.18), but lags 2 to 5 stay positive (0.20, 0.08, 0.15, 0.08). So daily noise sits on top of a slow-moving premium, and the AR(1) half-life of 0.4 days <b>understates</b> how long it lasts: a single fitted number hid the structure. One possible reason, which I have not tested: a bond fund's NAV uses evaluated bond prices that can lag the market the ETF itself trades in.</p>
+
+<h3>The foreign-asset ETF: news, not mispricing</h3>
+<p>The NASDAQ-100 fund's average gap is five times the equity ETFs' (50.6 against about 10 bps), and it has no next-day memory at all (φ = −0.01). A naive screen would flag it as mispriced almost every day. But its NAV for a given date is struck at the previous US close, while its Tokyo close already reflects hours of US futures trading. Most of the "premium" is the overnight move the NAV hasn't seen yet.</p>
+<p>I checked this idea on a synthetic fund built to have exactly that structure, where it can be tested against the truth. Adjusting NAV by the futures move since it was struck,</p>
+<div class="formula">adjusted premium = close / (NAV × exp(futures move)) − 1</div>
+<p>cuts the synthetic fund's premium spread from <b>60.1 to 9.0 bps</b>, with a regression slope of 1.01 and R² of 0.98, and reveals the persistence real mispricing would have. The real fund shows the same raw pattern. Confirming it on real data needs a series of the US futures move from the US close to the Tokyo close, which I don't have yet.</p>
+
+<h2>The arbitrage band</h2>
+<p>An authorised participant only closes a gap once it exceeds their costs: the issuer's creation or redemption fee, trading the basket, and crossing the ETF's spread. So the premium should wander inside a cost band and be pulled back when it leaves it. The monitor draws this band and tests two predictions on synthetic data built with a known band: that gaps are pulled back faster from outside the band (they are: next-day slope 0.73 outside against 0.90–0.95 inside), and that gaps widen when creations are suspended around accounting dates. The second only showed up over a long simulated run; two years of data were too few blackout days. With real data that comparison needs many years or many funds pooled.</p>
+
+<h2>What I take from it</h2>
+<ul>
+<li><b>Most of the work is in the data.</b> Distribution adjustments, NAV quoted per 10 or 100 shares, and wrong split dates each produce fake premiums much larger than the real ones.</li>
+<li><b>A single summary number can hide the structure.</b> The bond ETF's half-life looked short; its autocorrelations said otherwise.</li>
+<li><b>A "premium" is only mispricing once you know what the price already knows.</b> For a foreign-asset ETF, that means correcting for what happened while Tokyo was open and New York was closed.</li>
+</ul>
+
+<h2>Limitations</h2>
+<ul>
+<li>The input files were assembled by hand because the issuer's site was down and the price source answered with a browser check; the monitor now detects that case and says so instead of failing silently.</li>
+<li>The extreme days have not been audited one by one.</li>
+<li>The foreign-asset correction and the arbitrage-band tests are shown on synthetic data only.</li>
+</ul>
+
+<div class="foot">
+<p>The monitor's code is in a private repository; the price and NAV data are not stored there. I'm happy to share the code on request.</p>
+<div class="more"><a class="btn" href="itch-feed-handler.html">Also: rebuilding Nasdaq's order book →</a><a class="btn" href="../#writing">All articles</a></div>
+</div>
+</div>
+
+<!-- ===================== 日本語 ===================== -->
+<div lang="ja">
+<p class="kicker">ETF · マーケットマイクロストラクチャー · 日本</p>
+<h1>日本の ETF は NAV からどれだけ離れるか</h1>
+<p class="byline">Takumu Hata · 2026年12月</p>
+
+<div class="summary">
+<p>ETF の価格は、中身の価値（NAV）の近くにとどまるはずです。乖離がコストを上回れば、指定参加者が設定・交換で利益を取りにいくからです。乖離がどれだけ大きくなり、どれだけ続くかを測るモニターを作り、<b>東証に上場する ETF 4本を2009年から2026年12月まで</b>調べました。</p>
+<ul>
+<li><b>TOPIX と日経225の ETF：</b>10日のうち9日は乖離が約±19 bp 以内に収まり、乖離は1日もたたずに半分になります。</li>
+<li><b>日本国債の ETF：</b>小さいながら続くプレミアムがあり、67%の日で NAV を上回り、最長41日連続でした。</li>
+<li><b>東証上場の NASDAQ-100 ETF：</b>平均の乖離は株式 ETF の5倍で、翌日への持ち越しがまったくありません。これは価格の歪みではなく、時差の効果の特徴です。</li>
+</ul>
+</div>
+
+<h2>何を測るか</h2>
+<div class="formula">プレミアム = 終値 / NAV − 1          （bp 単位）
+半減期 = ln(0.5) / ln(φ)            （φ：日次プレミアムの AR(1) 係数）</div>
+<p>各ファンドについて、プレミアムの水準とばらつき、裾の重さ、減衰の速さ（AR(1) 係数と半減期）、数日にわたる自己相関、同じ符号が続いた最長日数を出します。</p>
+<p>答えがそもそも正しいかどうかは、次の2点で決まります。</p>
+<ul>
+<li><b>分配金調整前の終値を使う。</b>1口あたり NAV は分配金で調整されないので、権利落ち日には両方が一緒に下がります。分配金調整後の終値を使うと、毎回の分配の前に偽のプレミアムが出てしまいます。</li>
+<li><b>株価データの分割日は間違っていることがある。</b>使った価格データは、3回の分割の前後1〜2日で分割比率ぶんずれていました。NAV の半分や2倍で取引される ETF はないので、モニターは価格と NAV が2倍以上違う日を除外して一覧に出し、価格ファイルは発行会社の分割比率で直しました。</li>
+</ul>
+
+<h2>実データでの結果</h2>
+<div class="tw"><table>
+<tr><th>ファンド</th><th>日数</th><th>平均</th><th>標準偏差</th><th>平均絶対値</th><th>5% / 95% 点</th><th>50 bp 超の日</th><th>AR(1) φ</th><th>半減期</th><th>最長連続</th></tr>
+<tr><td>1306 TOPIX</td><td>4,394</td><td>−1.3</td><td>21.1</td><td>9.8</td><td>−18.9 / +16.4</td><td>1.2%</td><td>0.30</td><td>0.6 日</td><td>14</td></tr>
+<tr><td>1321 日経225</td><td>4,394</td><td>−0.4</td><td>20.4</td><td>9.9</td><td>−18.4 / +19.6</td><td>1.7%</td><td>0.20</td><td>0.4 日</td><td>14</td></tr>
+<tr><td>2510 国債</td><td>2,207</td><td>+6.8</td><td>23.6</td><td>15.1</td><td>−19.9 / +34.8</td><td>3.1%</td><td>0.18</td><td>0.4 日</td><td>41</td></tr>
+<tr><td>1545 NASDAQ-100</td><td>4,001</td><td>−1.6</td><td>74.8</td><td>50.6</td><td>−108.7 / +110.9</td><td>36.7%</td><td>−0.01</td><td>0.0 日</td><td>27</td></tr>
+</table></div>
+<p class="cap">プレミアムは bp。NAV は2026年12月28日まで。1306 と 1321 は2009年1月から、2510 は2017年12月から、1545 は2010年8月から。NAV は発行会社が公開している NAV 履歴の第三者ミラー（発行会社のファイルと照合済み）、終値は公開の価格データから取りました。実行した時点で発行会社のサイトはメンテナンス中でした。</p>
+
+<h3>株式 ETF：続く乖離はない</h3>
+<p>TOPIX と日経225では、プレミアムの平均はほぼゼロで、乖離は1日以内に半分になります。裁定が働いているとこう見える、という姿です。ただし裾は重く、約1%の日は 100 bp を超え、極端な日は −236 bp と +404 bp でした。こうした日はまだ1日ずつ確認していません。本当の歪みの日もあれば、データの誤りの日もあるかもしれません。</p>
+
+<h3>国債 ETF：続くプレミアム</h3>
+<p>国債 ETF は67%の日で NAV を上回り、平均 +6.8 bp、最長41日続きました。1日ずれの自己相関は低い（0.18）一方、2〜5日ずれは正のまま（0.20、0.08、0.15、0.08）です。つまり、ゆっくり動くプレミアムの上に日々のノイズが乗っていて、AR(1) の半減期 0.4 日はプレミアムの続く長さを<b>過小評価</b>しています。1つの当てはめた数字が構造を隠していました。理由の候補は、債券ファンドの NAV が評価価格を使っていて、ETF 自体が取引される市場に遅れることがある点ですが、これはまだ検証していません。</p>
+
+<h3>海外資産 ETF：歪みではなくニュース</h3>
+<p>NASDAQ-100 のファンドは平均の乖離が株式 ETF の5倍（約 10 bp に対して 50.6 bp）あり、翌日への持ち越しがまったくありません（φ = −0.01）。素朴に見ると、ほぼ毎日「割高・割安」と判定されてしまいます。しかしこのファンドのある日の NAV は前日の米国の終値で計算され、東京の終値にはその後何時間も取引された米国先物の動きがすでに入っています。「プレミアム」の大部分は、NAV がまだ知らない夜間の値動きです。</p>
+<p>この考えを、まさにその構造を持たせた合成ファンドで、正解と照らして確かめました。NAV を計算時点からの先物の動きで補正すると、</p>
+<div class="formula">補正後プレミアム = 終値 / (NAV × exp(先物の動き)) − 1</div>
+<p>合成ファンドのプレミアムのばらつきは <b>60.1 bp から 9.0 bp</b> に縮み（回帰の傾き 1.01、R² 0.98）、本物の歪みが持つはずの持続性が現れました。実際のファンドも、補正前は同じ形をしています。実データで確かめるには、米国の終値から東京の終値までの先物の動きの系列が必要で、これはまだ手元にありません。</p>
+
+<h2>裁定のバンド</h2>
+<p>指定参加者が乖離を埋めるのは、それがコスト（設定・交換の手数料、バスケットの売買、ETF のスプレッドをまたぐコスト）を超えたときだけです。なのでプレミアムはコストのバンドの中をさまよい、外に出ると引き戻されるはずです。モニターはこのバンドを描き、バンドがわかっている合成データで2つの予測を確かめます。1つ目は、バンドの外からはより速く引き戻されること（そうなりました。翌日への傾きは外で 0.73、中で 0.90〜0.95）。2つ目は、決算期の前後で設定が止まる期間には乖離が広がることです。2つ目は長い期間のシミュレーションでしか見えず、2年分のデータでは停止日が少なすぎました。実データでこれを比べるには、長い年数か、多くのファンドをまとめる必要があります。</p>
+
+<h2>ここから学んだこと</h2>
+<ul>
+<li><b>仕事の大半はデータにある。</b>分配金の調整、10口・100口単位で表示される NAV、間違った分割日は、どれも本物の乖離よりずっと大きな偽のプレミアムを作ります。</li>
+<li><b>1つの要約値が構造を隠すことがある。</b>国債 ETF の半減期は短く見えましたが、自己相関は別のことを語っていました。</li>
+<li><b>「プレミアム」が歪みと言えるのは、価格がすでに何を知っているかがわかってから。</b>海外資産 ETF では、東京が開いていてニューヨークが閉まっている間に起きたことを補正する必要があります。</li>
+</ul>
+
+<h2>限界</h2>
+<ul>
+<li>発行会社のサイトが停止中で、価格データの取得先もブラウザ確認を返したため、入力ファイルは手作業で用意しました。モニターは今ではこの状況を検出し、黙って失敗せずにそう表示します。</li>
+<li>極端な日は1日ずつ確認していません。</li>
+<li>海外資産の補正と裁定バンドの検証は、合成データでしか示していません。</li>
+</ul>
+
+<div class="foot">
+<p>モニターのコードは非公開のリポジトリにあります（価格と NAV のデータは保存していません）。ご希望があればお見せします。</p>
+<div class="more"><a class="btn" href="itch-feed-handler.html">こちらも：Nasdaq の生データから板を組み立てる →</a><a class="btn" href="../#writing">記事一覧</a></div>
+</div>
+</div>
+</article>
+<footer>© 2026 Takumu Hata</footer>
+<script src="lang.js"></script>
+</body>
+</html>

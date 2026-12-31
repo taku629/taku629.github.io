@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en" data-title-en="A real signal that doesn't pay: PCA residual reversal in Tokyo stocks | Takumu Hata" data-title-ja="本物だが儲からないシグナル：東証大型株の PCA 残差リバーサル | Takumu Hata">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A real signal that doesn't pay: PCA residual reversal in Tokyo stocks | Takumu Hata</title>
+<meta name="claude:search" content="A bilingual (English and Japanese) research write-up testing a PCA-residual statistical arbitrage strategy on large Japanese stocks, with multiple-testing corrections and a walk-forward test. Readers switch language and read result tables. Plain white academic blog style.">
+<meta name="description" content="Avellaneda–Lee statistical arbitrage on 117 large Tokyo stocks, 2013–2026, with corrections for testing 96 settings and a walk-forward test. / 東証大型株117銘柄（2013〜2026年）での Avellaneda–Lee 型統計的裁定。96通りの設定を試したことの補正とウォークフォワード検証つき。">
+<link rel="stylesheet" href="article.css">
+</head>
+<body>
+<header class="nav"><div class="in">
+  <a class="brand" href="../">Takumu Hata</a>
+  <nav class="links" aria-label="Site">
+    <a href="../#writing"><span lang="en">Writing</span><span lang="ja">技術記事</span></a>
+    <span class="lang" role="group" aria-label="Language"><button type="button" data-set="en" aria-pressed="true">EN</button><button type="button" data-set="ja" aria-pressed="false">日本語</button></span>
+  </nav>
+</div></header>
+
+<article>
+<!-- ===================== English ===================== -->
+<div lang="en">
+<p class="kicker">Quant research · Statistics · Japanese equities</p>
+<h1>A real signal that doesn't pay: PCA residual reversal in Tokyo stocks</h1>
+<p class="byline">Takumu Hata · December 2026</p>
+
+<div class="summary">
+<p>I tested a classic statistical-arbitrage strategy, mean reversion of PCA residuals (Avellaneda and Lee, 2010), on <b>117 large Tokyo stocks from 2013 to 2026</b>, net of trading costs, and corrected for having tried 96 settings.</p>
+<ul>
+<li><b>The signal is real.</b> Before costs, the reversal survives every correction for the search (White's Reality Check p = 0.048), and the best setting chosen on half the data still earns a Sharpe of 0.50 on the other half.</li>
+<li><b>It doesn't pay.</b> At 10 bp per unit traded, <b>none of the 96 settings makes money</b>. The setting I fixed before seeing any result breaks even at 0.1 bp.</li>
+<li>That gap between a signal and a strategy is the result, and I think it is worth writing up as carefully as a positive one.</li>
+</ul>
+</div>
+
+<h2>The question</h2>
+<p>Avellaneda and Lee took the principal components of US stock returns as factors, hedged each stock against them, and traded the mean reversion of what was left. They reported a Sharpe ratio of about 1.4 over 1997–2007, falling to about 0.9 in the later years. I asked three questions about Tokyo large caps today:</p>
+<ol>
+<li>Is there a residual signal, and does it survive realistic costs?</li>
+<li>How many factors should be removed, and what does each extra factor cost?</li>
+<li>After trying 96 settings, how much of the best result is real?</li>
+</ol>
+
+<h2>Method</h2>
+<p>Each day, using only data up to that day's close:</p>
+<ul>
+<li><b>Factors.</b> Principal components of the correlation matrix of standardised returns over 252 days; the first k eigenportfolios are the factors.</li>
+<li><b>Residuals.</b> Over the last W days, regress each stock on the factor returns. The cumulative residual is fitted as an Ornstein–Uhlenbeck process through an AR(1), which gives a speed of mean reversion and an equilibrium spread.</li>
+<li><b>Signal.</b> The s-score, how many equilibrium standard deviations the residual is from its mean. Go long below −entry, short above +entry, and exit near zero.</li>
+<li><b>Positions.</b> Each position is hedged with the eigenportfolios so it has no factor exposure over the window (a test checks this).</li>
+<li><b>Costs.</b> 10 bp per unit of weight traded, one way, plus 1% a year for borrowing on short positions. Trades at the close (the Tokyo closing auction makes that realistic) or one day later.</li>
+<li><b>The search.</b> k ∈ {1, 2, 3, 5, 8, 10, 15, 20} × W ∈ {40, 60, 90} × entry ∈ {1.0, 1.25, 1.5, 2.0}: 96 settings. <b>Before any result existed</b>, I fixed one as the default: k = 5, W = 60, entry = 1.25.</li>
+</ul>
+<p>Before touching real prices, I ran everything on two synthetic markets I built: one with a planted mean-reverting component, one with none. That showed what the statistics do when an effect is present or absent by construction, and it caught one trap described below.</p>
+
+<h2>Result 1: a signal, far too small for the costs</h2>
+<div class="tw"><table>
+<tr><th></th><th>Sharpe, gross</th><th>Sharpe, net</th><th>Cost per year</th><th>Break-even cost</th></tr>
+<tr class="hi"><td class="l">Default setting, real data</td><td>0.14</td><td class="neg">−1.79</td><td>2.99%</td><td>0.1 bp</td></tr>
+<tr><td class="l">Same setting, synthetic market with an effect</td><td>2.47</td><td>0.49</td><td>3.02%</td><td>12.6 bp</td></tr>
+</table></div>
+<p class="cap">Real data: 3,433 trading days, 2013-01 to 2026-12, about 116 stocks in the universe on an average day.</p>
+<p>The strategy trades as much on real prices as on the synthetic ones, but earns about a twentieth as much before costs. The same 3% a year of trading cost turns it from a small profit into a steady loss. Trading a day later barely changes it (−1.79 to −1.90), so the problem is size, not timing.</p>
+
+<h2>Result 2: more factors help the signal and hurt the profit</h2>
+<div class="tw"><table>
+<tr><th>Factors k</th><th>Variance explained</th><th>IC t-stat</th><th>Sharpe, gross</th><th>Sharpe, net</th><th>Share of trading that is re-hedging</th></tr>
+<tr><td>1</td><td>41%</td><td>−2.1</td><td>0.08</td><td class="neg">−0.79</td><td>21%</td></tr>
+<tr><td>2</td><td>47%</td><td>−3.3</td><td>0.39</td><td class="neg">−0.97</td><td>27%</td></tr>
+<tr><td>5</td><td>55%</td><td>−2.8</td><td>0.14</td><td class="neg">−1.79</td><td>39%</td></tr>
+<tr><td>10</td><td>62%</td><td>−3.9</td><td>0.47</td><td class="neg">−2.05</td><td>48%</td></tr>
+<tr><td>15</td><td>68%</td><td>−4.7</td><td>0.61</td><td class="neg">−2.49</td><td>54%</td></tr>
+<tr><td>20</td><td>73%</td><td>−3.6</td><td>0.70</td><td class="neg">−2.85</td><td>57%</td></tr>
+</table></div>
+<p>The s-score predicts the next day's reversal of the hedged residual for every k. Removing more factors leaves a cleaner residual and, broadly, a better gross result. But every factor adds a hedge that is re-estimated daily, and by k = 20 more than half of all trading is re-hedging rather than opening or closing positions. The factor count turned out to be a cost decision more than a signal decision.</p>
+
+<h2>Result 3: a filter that looks like evidence and isn't</h2>
+<p>Avellaneda and Lee trade a stock only if its fitted mean-reversion time is short. On real data the filter passes 99% of stock-days. On my synthetic market <b>with no mean reversion at all</b>, it also passes 98–99%. The reason: the cumulative residual of a regression with an intercept starts and ends near zero over its window, so an AR(1) fitted to it finds mean reversion whether or not there is any. Only out-of-window prediction is evidence. I would not have noticed this without a null market to compare against.</p>
+
+<h2>Result 4: correcting for the search</h2>
+<div class="tw"><table>
+<tr><th></th><th>Before costs</th><th>Net of costs</th></tr>
+<tr><td class="l">Best Sharpe of 96</td><td>0.98</td><td class="neg">−0.20</td></tr>
+<tr><td class="l">Settings with a positive Sharpe</td><td>97%</td><td>0 of 96</td></tr>
+<tr><td class="l">Naive p-value of the best</td><td>0.0001</td><td>0.77</td></tr>
+<tr><td class="l">Bonferroni</td><td>0.014</td><td>1.000</td></tr>
+<tr><td class="l">White's Reality Check</td><td>0.048</td><td>1.000</td></tr>
+<tr><td class="l">Romano–Wolf: settings significant at 5%</td><td>5</td><td>0</td></tr>
+<tr><td class="l">Out-of-sample Sharpe of the in-sample winner (CSCV)</td><td>0.50</td><td class="neg">−0.47</td></tr>
+</table></div>
+<p>Before costs, the reversal survives every correction for having tried 96 settings, so the signal is not an artefact of the search. This matters because on my synthetic null market, the best of 96 looked significant on its own (p = 0.033) and every correction correctly rejected it. Net of costs there is nothing left to test.</p>
+<p>Two corrections can mislead and I report them with that caveat. The <b>deflated Sharpe ratio</b> depends on its bar: when settings differ mostly because some trade more and pay more cost, the spread of trial Sharpes is not luck, and the bar becomes too high. And the <b>probability of backtest overfitting</b> measures ranking stability, not profit: net of costs it was 0.00, simply because the settings that trade least lose least in every half of the data.</p>
+
+<h2>Result 5: walk-forward</h2>
+<p>Choosing the best net setting over the previous three years and trading it for the next year, from February 2016 to December 2026, gives a Sharpe of −0.38. The walk-forward choice drifted toward the cheapest settings, which lose least; 3 of its 11 test years were positive. The pre-registered default gave −1.81 over the same period.</p>
+
+<h2>What I take from it</h2>
+<ul>
+<li><b>A signal is not a strategy.</b> Daily residual reversal in large Tokyo stocks is real, but worth well under a basis point of each trade's cost.</li>
+<li><b>To trade it, turnover has to fall</b>, not just costs: re-hedge only when factor exposure drifts past a band, use wider thresholds, or use the s-score as one input to a slower portfolio. Each of those is a new search and would need the same corrections.</li>
+<li><b>Pre-registering one setting</b> and reporting it next to the best-in-hindsight number is the cheapest honesty there is.</li>
+</ul>
+
+<h2>Limitations</h2>
+<ul>
+<li><b>Survivorship.</b> The universe is today's large caps. A clean result needs a point-in-time constituent list.</li>
+<li><b>Prices</b> are adjusted daily closes from a free source; one of 118 codes returned no data, and missing next-day returns count as zero.</li>
+<li><b>Costs</b> are a flat rate with no size-dependent impact, and shorting is assumed always possible. In Japan, scarce shares can carry extra borrowing fees, and short sales are restricted after a 10% daily fall.</li>
+<li><b>One sample.</b> One period, one hand-picked universe, one cost assumption.</li>
+</ul>
+
+<div class="foot">
+<p>The code and the full tables are in a private repository; the price data is not stored there. I'm happy to share both on request.</p>
+<div class="more"><a class="btn" href="japan-etf-premium.html">Next: how far Japanese ETFs stray from NAV →</a><a class="btn" href="../#writing">All articles</a></div>
+</div>
+</div>
+
+<!-- ===================== 日本語 ===================== -->
+<div lang="ja">
+<p class="kicker">クオンツリサーチ · 統計 · 日本株</p>
+<h1>本物だが儲からないシグナル：東証大型株の PCA 残差リバーサル</h1>
+<p class="byline">Takumu Hata · 2026年12月</p>
+
+<div class="summary">
+<p>古典的な統計的裁定である PCA 残差の平均回帰戦略（Avellaneda と Lee, 2010）を、<b>東証の大型株117銘柄・2013〜2026年</b>で取引コスト込みで検証し、96通りの設定を試したことの補正もかけました。</p>
+<ul>
+<li><b>シグナルは本物。</b>コスト前なら、設定探索に対するどの補正をかけてもリバーサルは残ります（White の Reality Check で p = 0.048）。データの半分で選んだ最良の設定は、残り半分でもシャープレシオ 0.50 を出します。</li>
+<li><b>でも儲からない。</b>売買1単位あたり 10 bp のコストでは、<b>96通りのどれも利益が出ません</b>。結果を見る前に決めておいた設定の損益分岐コストは 0.1 bp でした。</li>
+<li>シグナルと戦略のあいだのこの差こそが結果で、うまくいった結果と同じくらい丁寧に書き残す価値があると考えています。</li>
+</ul>
+</div>
+
+<h2>問い</h2>
+<p>Avellaneda と Lee は米国株のリターンの主成分をファクターとし、各銘柄をそれでヘッジして、残った部分の平均回帰を取引しました。1997〜2007年でシャープレシオ約1.4、後半の年は約0.9と報告しています。私は今の東証大型株について3つを問いました。</p>
+<ol>
+<li>残差にシグナルはあるか。現実的なコストを払っても残るか。</li>
+<li>ファクターはいくつ取り除くべきか。1つ増やすごとに何を払うか。</li>
+<li>96通りの設定を試したあと、最良の結果のどこまでが本物か。</li>
+</ol>
+
+<h2>方法</h2>
+<p>毎日、その日の終値までのデータだけを使います。</p>
+<ul>
+<li><b>ファクター。</b>252日分の標準化リターンの相関行列の主成分。上位 k 本の固有ポートフォリオをファクターとします。</li>
+<li><b>残差。</b>直近 W 日で各銘柄をファクターのリターンに回帰します。累積残差を AR(1) を通じてオルンシュタイン＝ウーレンベック過程に当てはめ、平均回帰の速さと均衡時のばらつきを求めます。</li>
+<li><b>シグナル。</b>s スコア（残差が平均から均衡標準偏差いくつ分離れているか）。−entry を下回れば買い、+entry を上回れば売り、ゼロ付近で手じまいます。</li>
+<li><b>ポジション。</b>各ポジションを固有ポートフォリオでヘッジし、推定期間内でファクターへのエクスポージャーがゼロになるようにします（テストで確認しています）。</li>
+<li><b>コスト。</b>売買したウェイト1単位あたり片道 10 bp、空売りには年1%の貸株料。約定は当日の大引け（東証のクロージングオークションがあるので現実的）か翌日。</li>
+<li><b>探索。</b>k ∈ {1, 2, 3, 5, 8, 10, 15, 20} × W ∈ {40, 60, 90} × entry ∈ {1.0, 1.25, 1.5, 2.0} の96通り。<b>結果が1つも出る前に</b>、k = 5、W = 60、entry = 1.25 をデフォルトとして決めておきました。</li>
+</ul>
+<p>実際の株価を使う前に、自分で作った2つの合成市場ですべてを動かしました。平均回帰する成分を仕込んだものと、何も仕込んでいないものです。効果があるとき・ないときに統計がどう振る舞うかを確かめるためで、このおかげで後で書く落とし穴に気づけました。</p>
+
+<h2>結果1：シグナルはあるが、コストに比べて小さすぎる</h2>
+<div class="tw"><table>
+<tr><th></th><th>シャープ（コスト前）</th><th>シャープ（コスト後）</th><th>年間コスト</th><th>損益分岐コスト</th></tr>
+<tr class="hi"><td class="l">デフォルト設定・実データ</td><td>0.14</td><td class="neg">−1.79</td><td>2.99%</td><td>0.1 bp</td></tr>
+<tr><td class="l">同じ設定・効果ありの合成市場</td><td>2.47</td><td>0.49</td><td>3.02%</td><td>12.6 bp</td></tr>
+</table></div>
+<p class="cap">実データ：2013年1月〜2026年12月の3,433営業日、ユニバースは平均約116銘柄。</p>
+<p>実際の株価でも合成データと同じくらい売買しますが、コスト前の稼ぎは約20分の1しかありません。同じ年3%の取引コストが、小さな利益を安定した損失に変えてしまいます。約定を1日遅らせてもほとんど変わらない（−1.79 → −1.90）ので、問題はタイミングではなく大きさです。</p>
+
+<h2>結果2：ファクターを増やすとシグナルは良くなり、利益は悪くなる</h2>
+<div class="tw"><table>
+<tr><th>ファクター数 k</th><th>説明できる分散</th><th>IC の t 値</th><th>シャープ（前）</th><th>シャープ（後）</th><th>売買のうちヘッジし直しの割合</th></tr>
+<tr><td>1</td><td>41%</td><td>−2.1</td><td>0.08</td><td class="neg">−0.79</td><td>21%</td></tr>
+<tr><td>2</td><td>47%</td><td>−3.3</td><td>0.39</td><td class="neg">−0.97</td><td>27%</td></tr>
+<tr><td>5</td><td>55%</td><td>−2.8</td><td>0.14</td><td class="neg">−1.79</td><td>39%</td></tr>
+<tr><td>10</td><td>62%</td><td>−3.9</td><td>0.47</td><td class="neg">−2.05</td><td>48%</td></tr>
+<tr><td>15</td><td>68%</td><td>−4.7</td><td>0.61</td><td class="neg">−2.49</td><td>54%</td></tr>
+<tr><td>20</td><td>73%</td><td>−3.6</td><td>0.70</td><td class="neg">−2.85</td><td>57%</td></tr>
+</table></div>
+<p>どの k でも、s スコアはヘッジ後の残差の翌日の反転を予測します。ファクターを多く取り除くほど残差はきれいになり、おおむねコスト前の成績も良くなります。しかしファクターごとに毎日推定し直すヘッジが1本増え、k = 20 では売買の半分以上がポジションの開閉ではなくヘッジのし直しになります。ファクター数はシグナルの問題というより、コストの問題でした。</p>
+
+<h2>結果3：証拠に見えて証拠ではないフィルター</h2>
+<p>Avellaneda と Lee は、推定した平均回帰の時間が短い銘柄だけを取引します。実データではこのフィルターを99%の銘柄日が通過しました。ところが、<b>平均回帰がまったくない</b>合成市場でも98〜99%が通過します。理由は、切片つき回帰の累積残差は推定期間の始まりと終わりでほぼゼロになるので、それに AR(1) を当てはめると、平均回帰があってもなくても見つかってしまうからです。証拠になるのは推定期間の外での予測だけです。比べる「何もない市場」がなければ、気づかなかったと思います。</p>
+
+<h2>結果4：探索の補正</h2>
+<div class="tw"><table>
+<tr><th></th><th>コスト前</th><th>コスト後</th></tr>
+<tr><td class="l">96通りの最良シャープ</td><td>0.98</td><td class="neg">−0.20</td></tr>
+<tr><td class="l">シャープがプラスの設定</td><td>97%</td><td>96通り中0</td></tr>
+<tr><td class="l">最良設定の素朴な p 値</td><td>0.0001</td><td>0.77</td></tr>
+<tr><td class="l">Bonferroni</td><td>0.014</td><td>1.000</td></tr>
+<tr><td class="l">White の Reality Check</td><td>0.048</td><td>1.000</td></tr>
+<tr><td class="l">Romano–Wolf：5% で有意な設定数</td><td>5</td><td>0</td></tr>
+<tr><td class="l">サンプル内の勝者のサンプル外シャープ（CSCV）</td><td>0.50</td><td class="neg">−0.47</td></tr>
+</table></div>
+<p>コスト前なら、96通り試したことへのどの補正をかけてもリバーサルは残るので、シグナルは探索が生んだ幻ではありません。これが大事なのは、何もない合成市場では96通りの最良がそれ単独では有意に見え（p = 0.033）、どの補正もそれを正しく棄却したからです。コスト後には、検定するものが何も残りません。</p>
+<p>誤解を招きうる補正が2つあり、その注意つきで報告しています。<b>Deflated Sharpe Ratio</b> は基準の置き方しだいです。設定ごとの差が主に「売買が多くコストも多い」ことから来ている場合、試行間のシャープのばらつきは運ではなく、基準が高すぎてしまいます。<b>バックテスト過学習確率（PBO）</b>は順位の安定性を測るもので、利益を測るものではありません。コスト後に 0.00 になったのは、単に売買の少ない設定がデータのどの半分でも一番損が少なかったからです。</p>
+
+<h2>結果5：ウォークフォワード</h2>
+<p>過去3年でコスト後シャープが最良の設定を選び、次の1年取引する、を2016年2月から2026年12月まで繰り返すと、シャープは −0.38 でした。選ばれる設定は、損の少ない「売買の少ない設定」に寄っていき、11年のうちプラスは3年でした。事前に決めたデフォルトは同じ期間で −1.81 です。</p>
+
+<h2>ここから学んだこと</h2>
+<ul>
+<li><b>シグナルは戦略ではない。</b>東証大型株の日次の残差リバーサルは本物ですが、1回の売買コストの1 bp にもはるかに満たない価値しかありません。</li>
+<li><b>取引するには、コストだけでなく回転率を下げる必要がある。</b>ファクターへのエクスポージャーが一定幅を超えたときだけヘッジし直す、閾値を広げる、s スコアをもっと遅いポートフォリオの入力の1つとして使う、などです。どれも新しい探索になるので、同じ補正が必要です。</li>
+<li><b>設定を1つ事前に決めておき</b>、後知恵の最良の数字と並べて報告するのは、一番安くできる誠実さです。</li>
+</ul>
+
+<h2>限界</h2>
+<ul>
+<li><b>生存者バイアス。</b>ユニバースは今の大型株です。きれいな結果には、その時点の構成銘柄リストが必要です。</li>
+<li><b>株価</b>は無料のデータ源の調整後終値です。118銘柄のうち1つはデータが取れず、翌日のリターンが欠けた日はゼロとして扱っています。</li>
+<li><b>コスト</b>は一律の率で、規模に応じたマーケットインパクトはなく、空売りはいつでもできると仮定しています。日本では品薄の銘柄に追加の貸株料がかかることがあり、1日に10%下落した銘柄には空売りの価格規制がかかります。</li>
+<li><b>サンプルは1つ。</b>1つの期間、自分で選んだ1つのユニバース、1つのコスト仮定です。</li>
+</ul>
+
+<div class="foot">
+<p>コードと全部の表は非公開のリポジトリにあります（株価データ自体は保存していません）。ご希望があればお見せします。</p>
+<div class="more"><a class="btn" href="japan-etf-premium.html">次の記事：日本の ETF は NAV からどれだけ離れるか →</a><a class="btn" href="../#writing">記事一覧</a></div>
+</div>
+</div>
+</article>
+<footer>© 2026 Takumu Hata</footer>
+<script src="lang.js"></script>
+</body>
+</html>
