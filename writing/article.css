@@ -15,9 +15,6 @@ header.nav .in{max-width:1080px;margin:0 auto;padding:0 24px;display:flex;align-
 .brand{font-family:var(--serif);font-size:20px;color:var(--ink);text-decoration:none;white-space:nowrap}
 nav.links{display:flex;gap:20px;align-items:center;font-size:14px}
 nav.links a{color:var(--ink2);text-decoration:none}
-.lang{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;font-size:13px}
-.lang button{border:0;background:transparent;color:var(--ink2);padding:4px 10px;cursor:pointer;font:inherit}
-.lang button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
 article{max-width:760px;margin:0 auto;padding:48px 24px 24px}
 .kicker{font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink2);margin:0}
 h1{font-family:var(--serif);font-weight:600;font-size:36px;line-height:1.3;margin:8px 0 10px}
@@ -52,7 +49,6 @@ footer{border-top:1px solid var(--line);padding:22px 0;color:var(--mute);font-si
   header.nav .in{padding:0 16px;gap:10px}
   nav.links{gap:14px}
   nav.links a{padding:10px 0}
-  .lang button{padding:7px 12px;font-size:14px}
   article{padding:28px 18px 16px}
   h1{font-size:27px;line-height:1.35}
   h2{font-size:22px;margin-top:36px}
@@ -65,3 +61,16 @@ footer{border-top:1px solid var(--line);padding:22px 0;color:var(--mute);font-si
   .cap{font-size:13px}
   .more .btn{padding:11px 14px}
 }
+
+.tick{--tk-bg:#141a21;--tk-line:#2c3540;--tk-up:#4cc38a;--tk-dn:#e5675a;--tk-tx:#e8ebef;display:inline-flex;align-items:stretch;background:var(--tk-bg);border:1px solid var(--tk-line);border-radius:8px;overflow:hidden;font:600 13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.tick button{border:0;margin:0;background:transparent;color:var(--tk-tx);font:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:5px;padding:8px 10px;letter-spacing:.02em}
+.tick .side[aria-pressed="true"]{color:var(--tk-up);background:rgba(76,195,138,.16)}
+.tick .ar::before{content:"\25BC";color:var(--tk-dn);font-size:.8em}
+.tick .px::before{content:"0.00"}
+.tick .side[aria-pressed="true"] .ar::before{content:"\25B2";color:var(--tk-up)}
+.tick .side[aria-pressed="true"] .px::before{content:"1.00"}
+.tick .side[data-set="en"]{border-right:1px solid var(--tk-line)}
+.tick .swap{padding:6px 7px;margin:5px 4px;border:1px solid var(--tk-line);border-radius:6px;color:#aab3bf;font-size:13px}
+.tick .swap:hover,.tick .side:hover{filter:brightness(1.15)}
+.tick button:focus-visible{outline:2px solid var(--tk-up);outline-offset:-2px}
+@media (max-width:420px){.tick .px{display:none}.tick button{padding:9px 8px}}

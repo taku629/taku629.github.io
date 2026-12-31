@@ -31,16 +31,12 @@ header.nav .lang{order:2}
 nav.links{display:flex;gap:20px;align-items:center;font-size:14px}
 nav.links a{color:var(--ink2);text-decoration:none}
 nav.links a:hover{color:var(--ink)}
-.lang{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;font-size:13px}
-.lang button{border:0;background:transparent;color:var(--ink2);padding:4px 10px;cursor:pointer;font:inherit}
-.lang button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
 @media (max-width:720px){
   html{scroll-padding-top:104px}
   header.nav .wrap{flex-wrap:wrap;height:auto;padding-top:10px;padding-bottom:0;row-gap:2px}
   nav.links{order:3;width:100%;gap:22px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
   nav.links::-webkit-scrollbar{display:none}
   nav.links a{padding:10px 0 12px;font-size:15px}
-  .lang button{padding:7px 13px;font-size:14px}
 }
 .card{padding:56px 0 8px}
 @media (max-width:720px){.card{padding:36px 0 4px}}
@@ -95,12 +91,23 @@ footer{border-top:1px solid var(--line);padding:22px 0;color:var(--mute);font-si
   .btn{padding:11px 16px}
   .skills{grid-template-columns:1fr}
 }
+.tick{--tk-bg:#141a21;--tk-line:#2c3540;--tk-up:#4cc38a;--tk-dn:#e5675a;--tk-tx:#e8ebef;display:inline-flex;align-items:stretch;background:var(--tk-bg);border:1px solid var(--tk-line);border-radius:8px;overflow:hidden;font:600 13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.tick button{border:0;margin:0;background:transparent;color:var(--tk-tx);font:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:5px;padding:8px 10px;letter-spacing:.02em}
+.tick .side[aria-pressed="true"]{color:var(--tk-up);background:rgba(76,195,138,.16)}
+.tick .ar::before{content:"\25BC";color:var(--tk-dn);font-size:.8em}
+.tick .px::before{content:"0.00"}
+.tick .side[aria-pressed="true"] .ar::before{content:"\25B2";color:var(--tk-up)}
+.tick .side[aria-pressed="true"] .px::before{content:"1.00"}
+.tick .side[data-set="en"]{border-right:1px solid var(--tk-line)}
+.tick .swap{padding:6px 7px;margin:5px 4px;border:1px solid var(--tk-line);border-radius:6px;color:#aab3bf;font-size:13px}
+.tick .swap:hover,.tick .side:hover{filter:brightness(1.15)}
+.tick button:focus-visible{outline:2px solid var(--tk-up);outline-offset:-2px}
 </style>
 </head>
 <body>
 <header class="nav"><div class="wrap">
   <a class="brand" href="#top">Takumu Hata</a>
-  <span class="lang" role="group" aria-label="Language"><button type="button" data-set="en" aria-pressed="true">EN</button><button type="button" data-set="ja" aria-pressed="false">日本語</button></span>
+  <span class="lang tick" role="group" aria-label="Language / 言語"><button type="button" class="side" data-set="en" aria-pressed="true" aria-label="English">EN<i class="ar" aria-hidden="true"></i><b class="px" aria-hidden="true"></b></button><button type="button" class="swap" aria-label="Switch language / 言語を切り替え">&#8644;</button><button type="button" class="side" data-set="ja" aria-pressed="false" aria-label="日本語">JA<i class="ar" aria-hidden="true"></i><b class="px" aria-hidden="true"></b></button></span>
   <nav class="links" aria-label="Sections">
     <a href="#about"><span lang="en">About</span><span lang="ja">自己紹介</span></a>
     <a class="opt" href="#news"><span lang="en">News</span><span lang="ja">お知らせ</span></a>
@@ -299,13 +306,14 @@ footer{border-top:1px solid var(--line);padding:22px 0;color:var(--mute);font-si
   var root=document.documentElement;
   function setLang(l){
     root.setAttribute('data-lang',l); root.lang=l;
-    document.querySelectorAll('.lang button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.set===l))});
+    document.querySelectorAll('.lang button[data-set]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.set===l))});
     try{localStorage.setItem('lang',l)}catch(e){}
   }
   var q=new URLSearchParams(location.search).get('lang');
   var saved=null; try{saved=localStorage.getItem('lang')}catch(e){}
   setLang(q==='ja'||q==='en'?q:(saved||((navigator.language||'').toLowerCase().indexOf('ja')===0?'ja':'en')));
-  document.querySelectorAll('.lang button').forEach(function(b){b.addEventListener('click',function(){setLang(b.dataset.set)})});
+  document.querySelectorAll('.lang button[data-set]').forEach(function(b){b.addEventListener('click',function(){setLang(b.dataset.set)})});
+  document.querySelectorAll('.lang .swap').forEach(function(b){b.addEventListener('click',function(){setLang(root.getAttribute('data-lang')==='ja'?'en':'ja')})});
 
 })();
 </script>
